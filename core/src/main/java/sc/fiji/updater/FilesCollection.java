@@ -137,6 +137,7 @@ public class FilesCollection implements Iterable<FileObject> {
 	private String mirror;
 	private ChannelState declaredChannelState;
 	private List<String> channels;
+	private boolean channelListUnreadable;
 	private ChannelState pinnedChannelState;
 	public final Logger log;
 	final Set<FileObject> ignoredConflicts = new HashSet<>();
@@ -370,11 +371,13 @@ public class FilesCollection implements Iterable<FileObject> {
 	 * been told about.
 	 * </p>
 	 * <p>
-	 * A core site with no manifest, or one that cannot be reached, yields an
-	 * empty list, which is to say "no channel exists". There is deliberately no
-	 * compiled-in list to fall back on: it could only ever say what this updater
-	 * was built knowing, which is never the answer once a newer channel has been
-	 * minted, and a stale ordering is worse than no ordering at all.
+	 * A core site with no manifest yields an empty list, which is to say "no
+	 * channel exists". So does one whose manifest cannot be read, but that is
+	 * not the same answer, and {@link #isChannelListUnreadable()} tells the two
+	 * apart. There is deliberately no compiled-in list to fall back on: it could
+	 * only ever say what this updater was built knowing, which is never the
+	 * answer once a newer channel has been minted, and a stale ordering is worse
+	 * than no ordering at all.
 	 * </p>
 	 */
 	public List<String> getChannels() {
@@ -384,8 +387,46 @@ public class FilesCollection implements Iterable<FileObject> {
 				? ChannelManifest.absent() : ChannelManifest.read(sourceURL(core));
 			channels = manifest.isPresent() ? manifest.channels()
 				: Collections.<String> emptyList();
+			channelListUnreadable = manifest.isUnreadable();
 		}
 		return channels;
+	}
+
+	/**
+	 * Whether the core site's channel list could not be read, so that the empty
+	 * {@link #getChannels()} it leaves behind means "we could not find out"
+	 * rather than "no channel exists".
+	 */
+	public boolean isChannelListUnreadable() {
+		getChannels();
+		return channelListUnreadable;
+	}
+
+	/**
+	 * Whether update channels exist, or might.
+	 * <p>
+	 * The question to ask before treating an installation whose channel is
+	 * {@link ChannelState#isKnown() unknown} as harmless. While no channel exists
+	 * there is only the base channel to read, so not knowing costs nothing. Once
+	 * one does, guessing is how an installation gets resolved against an older
+	 * edition than the one it has. And a channel list that could not be read
+	 * has to count as "might": answering "none exist" from a failed fetch is
+	 * that same downgrade, reached through a network error.
+	 * </p>
+	 */
+	public boolean channelsMayExist() {
+		return Channels.anyExist(getChannels()) || channelListUnreadable;
+	}
+
+	/**
+	 * Why resolving update sites is refused for an installation whose channel
+	 * is unknown, for the start of a message to a person.
+	 */
+	public String unknownChannelReason() {
+		return isChannelListUnreadable()
+			? "Cannot determine which update channel this installation follows, " +
+				"and the list of channels could not be read from the core update site"
+			: "Cannot determine which update channel this installation follows";
 	}
 
 	/**
@@ -441,6 +482,7 @@ public class FilesCollection implements Iterable<FileObject> {
 	 */
 	public void setChannels(final List<String> channels) {
 		this.channels = channels;
+		channelListUnreadable = false;
 	}
 
 	/**

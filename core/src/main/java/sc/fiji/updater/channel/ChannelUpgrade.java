@@ -102,7 +102,9 @@ public class ChannelUpgrade {
 	 * @param to the target channel, or null for the base channel.
 	 * @throws IllegalStateException if the installation does not declare a
 	 *           channel, in which case there is nothing to move it from and
-	 *           nowhere to record the move.
+	 *           nowhere to record the move; or if the list of channels could not
+	 *           be read, in which case there is no telling which way the move
+	 *           goes.
 	 * @throws IllegalArgumentException if the installation already follows the
 	 *           target channel.
 	 */
@@ -112,6 +114,11 @@ public class ChannelUpgrade {
 			throw new IllegalStateException("Cannot determine which update " +
 				"channel this installation follows, so it cannot be moved to " +
 				"another one.");
+		}
+		if (files.isChannelListUnreadable()) {
+			throw new IllegalStateException("Could not read the list of update " +
+				"channels from the core update site, so this installation cannot " +
+				"be moved to another channel right now.");
 		}
 		this.files = files;
 		this.from = state.channel();

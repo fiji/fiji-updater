@@ -35,6 +35,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static sc.fiji.updater.UpdaterTestUtils.cleanup;
+import static sc.fiji.updater.UpdaterTestUtils.getWebRoot;
 import static sc.fiji.updater.UpdaterTestUtils.initialize;
 
 import java.io.File;
@@ -46,6 +47,7 @@ import org.junit.After;
 import org.junit.Test;
 
 import sc.fiji.updater.app.AppLayout;
+import sc.fiji.updater.channel.ChannelManifest;
 import sc.fiji.updater.channel.ChannelState;
 import sc.fiji.updater.channel.Channels;
 import sc.fiji.updater.progress.StderrProgress;
@@ -246,6 +248,62 @@ public class UploadChannelTest {
 		files = initialize("macros/macro.ijm");
 		final FilesUploader uploader = uploaderFor(files.prefix(""));
 		assertFalse(uploader.isFirstUploadToChannel());
+	}
+
+	/**
+	 * Publishing to a channel rewrites the site's channel list with this
+	 * channel added. If the current list cannot be read, rewriting it from
+	 * nothing would drop every other channel the site serves, so the upload
+	 * must stop before anything is written.
+	 */
+	@Test
+	public void testRefusesWhenSiteManifestUnreadable() throws Exception {
+		files = initialize("macros/macro.ijm");
+		final File ijRoot = files.prefix("");
+		final File webRoot = getWebRoot(files);
+		declareChannel(ijRoot, "A.punctulata");
+		final byte[] index =
+			Files.readAllBytes(new File(webRoot, "db.xml.gz").toPath());
+
+		final RecordingUI ui = new RecordingUI(true);
+		final UpdaterConsole previous = UpdaterConsole.get();
+		UpdaterConsole.set(ui);
+		try {
+			final FilesCollection collection = collection(ijRoot);
+			collection.read();
+			collection.downloadIndexAndChecksum(progress);
+			final File macro = new File(ijRoot, "macros/macro.ijm");
+			Files.write(macro.toPath(), "print(\"changed\");".getBytes("UTF-8"));
+			collection.prefix(".checksums").delete();
+			collection.downloadIndexAndChecksum(progress);
+			collection.get("macros/macro.ijm").stageForUpload(collection,
+				FilesCollection.DEFAULT_UPDATE_SITE);
+
+			// The site's URL is where its channel list is read from; the upload
+			// itself still goes to the local directory.
+			collection.getUpdateSite(FilesCollection.DEFAULT_UPDATE_SITE, false)
+				.setURL("http://127.0.0.1:1/");
+
+			final FilesUploader uploader = new FilesUploader(null, collection,
+				FilesCollection.DEFAULT_UPDATE_SITE, progress);
+			assertTrue(uploader.login());
+			try {
+				uploader.upload(progress);
+				fail("an unreadable channel list should have stopped the upload");
+			}
+			catch (final IOException expected) {
+				assertTrue(expected.getMessage(),
+					expected.getMessage().contains("Nothing was uploaded"));
+			}
+		}
+		finally {
+			UpdaterConsole.set(previous);
+		}
+
+		assertFalse(new File(webRoot, ChannelManifest.FILENAME).exists());
+		assertFalse(new File(webRoot, "A.punctulata").exists());
+		assertTrue(java.util.Arrays.equals(index,
+			Files.readAllBytes(new File(webRoot, "db.xml.gz").toPath())));
 	}
 
 	/**

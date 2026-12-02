@@ -57,7 +57,6 @@ import sc.fiji.updater.FileObject;
 import sc.fiji.updater.FilesCollection;
 import sc.fiji.updater.Timestamps;
 import sc.fiji.updater.UpdateSite;
-import sc.fiji.updater.channel.Channels;
 import sc.fiji.updater.site.Connections;
 import sc.fiji.updater.site.UpdateSiteNetwork;
 
@@ -102,14 +101,11 @@ public class XMLFileReader extends DefaultHandler {
 			throw new IOException("Unknown update site: " + updateSite);
 		}
 
-		if (!files.getChannelState().isKnown() &&
-			Channels.anyExist(files.getChannels()))
-		{
+		if (!files.getChannelState().isKnown() && files.channelsMayExist()) {
 			// See XMLFileDownloader.start: resolving against a guessed channel is
 			// how an installation gets silently rolled backwards.
-			throw new IOException("Cannot determine which update channel this " +
-				"installation follows, so update site '" + updateSite +
-				"' cannot be read.");
+			throw new IOException(files.unknownChannelReason() +
+				", so update site '" + updateSite + "' cannot be read.");
 		}
 
 		// Try each candidate channel in turn, exactly as XMLFileDownloader does;

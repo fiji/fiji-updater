@@ -31,6 +31,7 @@ package sc.fiji.updater.upload;
 
 import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -55,7 +56,6 @@ import sc.fiji.updater.Timestamps;
 import sc.fiji.updater.UpdateSite;
 import sc.fiji.updater.channel.ChannelManifest;
 import sc.fiji.updater.channel.ChannelState;
-import sc.fiji.updater.channel.Channels;
 import sc.fiji.updater.internal.UpdaterUtil;
 import sc.fiji.updater.progress.Progress;
 import sc.fiji.updater.progress.StderrProgress;
@@ -190,10 +190,9 @@ public class FilesUploader {
 			// While no channel exists there is only one place to publish, so an
 			// undeterminable channel costs nothing. Once channels exist, guessing
 			// would mean publishing an index into a channel it was never true of.
-			if (!Channels.anyExist(files.getChannels())) return null;
-			throw new IllegalStateException("Cannot determine which update " +
-				"channel this installation follows, so there is no way to know " +
-				"which channel to publish to.");
+			if (!files.channelsMayExist()) return null;
+			throw new IllegalStateException(files.unknownChannelReason() +
+				", so there is no way to know which channel to publish to.");
 		}
 		return state.channel();
 	}
@@ -399,10 +398,17 @@ public class FilesUploader {
 		// walking the whole list of channels ever minted.
 		final String channel = getUploadChannel();
 		if (channel != null) {
-			final ChannelManifest manifest =
-				// NB: the site itself, never a mirror. A mirror is a copy that
-				// lags, and publishing against a stale index loses files.
-				ChannelManifest.read(site.getURL()).with(channel);
+			// NB: the site itself, never a mirror. A mirror is a copy that lags,
+			// and publishing against a stale index loses files.
+			final ChannelManifest current = ChannelManifest.read(site.getURL());
+			if (current.isUnreadable()) {
+				// Rewriting it from nothing would drop every other channel the site
+				// serves, and with it their clients' view of this site.
+				throw new IOException("Could not read the channel list of the '" +
+					siteName + "' update site, so it cannot be updated safely. " +
+					"Nothing was uploaded.");
+			}
+			final ChannelManifest manifest = current.with(channel);
 			uploadables.add(new ChannelManifestFile(manifest.toByteArray()));
 			locks.add(ChannelManifest.FILENAME);
 		}

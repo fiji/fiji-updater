@@ -47,7 +47,6 @@ import sc.fiji.updater.FilesCollection;
 import sc.fiji.updater.UpdateSite;
 import sc.fiji.updater.channel.ChannelManifest;
 import sc.fiji.updater.channel.ChannelState;
-import sc.fiji.updater.channel.Channels;
 import sc.fiji.updater.progress.AbstractProgressable;
 import sc.fiji.updater.site.Connections;
 
@@ -87,12 +86,12 @@ public class XMLFileDownloader extends AbstractProgressable {
 		// would resolve every site to its oldest index and downgrade the whole
 		// installation -- quietly, and in a way that looks like a successful
 		// update. While no channel exists there is nothing to get wrong, so this
-		// only bites once one does.
+		// only bites once one does -- or once we cannot tell whether one does.
 		final ChannelState channel = files.getChannelState();
-		if (!channel.isKnown() && Channels.anyExist(files.getChannels())) {
+		if (!channel.isKnown() && files.channelsMayExist()) {
 			if (warnings == null) warnings = new StringBuilder();
-			appendWarning("Cannot determine which update channel this " +
-				"installation follows, so no update sites were checked.\n" +
+			appendWarning(files.unknownChannelReason() +
+				", so no update sites were checked.\n" +
 				"This usually means the application was not started by its " +
 				"launcher.\n" +
 				"Run the updater from the launcher, or name the channel " +

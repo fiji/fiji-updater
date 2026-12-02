@@ -219,6 +219,11 @@ public class CommandLine {
 		// dropped file goes unnoticed.
 		ensureChecksummed();
 
+		if (files.isChannelListUnreadable()) {
+			throw die("Could not read the list of update channels from the core " +
+				"update site, so this installation cannot be moved to another " +
+				"channel right now.");
+		}
 		final String target =
 			list.isEmpty() ? Channels.newest(files.getChannels()) : list.get(0);
 		if (list.isEmpty() && target == null) {

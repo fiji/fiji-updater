@@ -369,6 +369,57 @@ public class ChannelResolutionTest {
 	}
 
 	/**
+	 * Not knowing whether channels exist is not knowing that none do. When the
+	 * core site's channel list cannot be fetched, an installation that cannot
+	 * name its channel must be refused, exactly as if channels were known to
+	 * exist; reading it as the base channel is the mass downgrade, reached
+	 * through a network failure.
+	 */
+	@Test
+	public void testRefusesWhenChannelListUnreadable() throws Exception {
+		files = initialize("macros/macro.ijm");
+		final File ijRoot = files.prefix("");
+
+		// Not collection(): the channel list has to come from the core site.
+		final FilesCollection after = new FilesCollection(ijRoot);
+		after.tryLoadingCollection();
+		mainSite(after).setURL("http://127.0.0.1:1/");
+		assertFalse(after.getChannelState().isKnown());
+		assertTrue(after.isChannelListUnreadable());
+		assertTrue(after.channelsMayExist());
+
+		final XMLFileDownloader downloader = new XMLFileDownloader(after);
+		downloader.start(false);
+
+		final String warnings = downloader.getWarnings();
+		assertTrue("expected a refusal, got: " + warnings,
+			warnings.contains("Cannot determine which update channel"));
+		assertTrue(warnings, warnings.contains("list of channels could not be read"));
+	}
+
+	/**
+	 * An installation that knows its channel is not refused over an unreadable
+	 * channel list: it resolves the core site against its own channel either
+	 * way, and refusing would turn every network hiccup into a failed update.
+	 */
+	@Test
+	public void testKnownChannelIsNotRefusedOverUnreadableList() throws Exception {
+		files = initialize("macros/macro.ijm");
+		final File ijRoot = files.prefix("");
+
+		final FilesCollection after = new FilesCollection(ijRoot);
+		after.pinChannel(null);
+		after.tryLoadingCollection();
+		mainSite(after).setURL("http://127.0.0.1:1/");
+		assertTrue(after.isChannelListUnreadable());
+
+		final XMLFileDownloader downloader = new XMLFileDownloader(after);
+		downloader.start(false);
+		assertFalse(downloader.getWarnings(),
+			downloader.getWarnings().contains("Cannot determine"));
+	}
+
+	/**
 	 * What a base-channel client sees when a site serves only a channel index.
 	 * <p>
 	 * Not "an empty site": every candidate fails, so the site is reported as

@@ -29,6 +29,7 @@
 package sc.fiji.updater.channel;
 
 import java.io.BufferedReader;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -79,30 +80,50 @@ public final class ChannelManifest {
 
 	private final List<String> channels;
 	private final boolean present;
+	private final boolean unreadable;
 
-	private ChannelManifest(final List<String> channels, final boolean present) {
+	private ChannelManifest(final List<String> channels, final boolean present,
+		final boolean unreadable)
+	{
 		this.channels = Collections.unmodifiableList(channels);
 		this.present = present;
+		this.unreadable = unreadable;
 	}
 
 	/** A manifest that does not exist: the site has not engaged with channels. */
 	public static ChannelManifest absent() {
-		return new ChannelManifest(new ArrayList<>(), false);
+		return new ChannelManifest(new ArrayList<>(), false, false);
+	}
+
+	/**
+	 * A manifest that could not be fetched: whether the site has one, and what
+	 * it says, are both unknown.
+	 */
+	public static ChannelManifest unreadable() {
+		return new ChannelManifest(new ArrayList<>(), false, true);
 	}
 
 	/** A manifest listing exactly the given channels. */
 	public static ChannelManifest of(final List<String> channels) {
-		return new ChannelManifest(dedupe(channels), true);
+		return new ChannelManifest(dedupe(channels), true, false);
 	}
 
 	/**
 	 * Reads the manifest of the update site at the given URL.
 	 * <p>
-	 * A site with no manifest is the ordinary case and not an error, so any
-	 * failure to read one yields {@link #absent()}. That deliberately conflates
-	 * "no manifest" with "could not be fetched": both mean we have learned
-	 * nothing about this site's channels, and neither justifies interrupting an
-	 * update.
+	 * A site with no manifest is the ordinary case and not an error, and yields
+	 * {@link #absent()}. Any other failure yields {@link #unreadable()}, which
+	 * {@link #isPresent()} also answers false to. For most purposes the two mean
+	 * the same -- we have learned nothing about this site's channels, and
+	 * neither justifies interrupting an update -- but not for the core site once
+	 * a channel exists: there, "no manifest" says no channel exists, and taking a
+	 * network failure for that is how an installation that cannot name its
+	 * channel would be read as being on the base one. Hence the distinction.
+	 * </p>
+	 * <p>
+	 * Note: only a missing file is taken as absence. A proxy or captive portal
+	 * answering 404 for everything would still read as absent; nothing can tell
+	 * that apart from a genuinely missing file.
 	 * </p>
 	 *
 	 * @param siteURL the update site's URL, ending in a slash.
@@ -123,14 +144,28 @@ public final class ChannelManifest {
 			}
 			return of(channels);
 		}
-		catch (final IOException e) {
+		catch (final FileNotFoundException e) {
 			return absent();
+		}
+		catch (final IOException e) {
+			return unreadable();
 		}
 	}
 
-	/** Whether this site published a manifest at all. */
+	/**
+	 * Whether this site published a manifest at all. False both when it did not
+	 * and when that could not be found out; see {@link #isUnreadable()}.
+	 */
 	public boolean isPresent() {
 		return present;
+	}
+
+	/**
+	 * Whether the manifest could not be fetched, as opposed to being absent.
+	 * Nothing about the site's channels is known in that case.
+	 */
+	public boolean isUnreadable() {
+		return unreadable;
 	}
 
 	/** The channels this site carries, newest first; never null. */

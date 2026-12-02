@@ -58,6 +58,35 @@ public class ChannelManifestTest {
 	}
 
 	/** The base channel is served by every site, listed or not. */
+	/** A site that simply has no manifest is absent, not unreadable. */
+	@Test
+	public void testMissingFileIsAbsent() throws java.io.IOException {
+		final java.io.File dir =
+			java.nio.file.Files.createTempDirectory("manifest-").toFile();
+		try {
+			final ChannelManifest manifest =
+				ChannelManifest.read(dir.toURI().toString());
+			assertFalse(manifest.isPresent());
+			assertFalse(manifest.isUnreadable());
+		}
+		finally {
+			dir.delete();
+		}
+	}
+
+	/**
+	 * A manifest that could not be fetched is not absent: the core site's
+	 * would otherwise say "no channel exists" on the strength of a network
+	 * failure.
+	 */
+	@Test
+	public void testFailedFetchIsUnreadable() {
+		final ChannelManifest manifest = ChannelManifest.read("http://127.0.0.1:1/");
+		assertFalse(manifest.isPresent());
+		assertTrue(manifest.isUnreadable());
+		assertTrue(manifest.channels().isEmpty());
+	}
+
 	@Test
 	public void testBaseChannelIsAlwaysCarried() {
 		assertTrue(ChannelManifest.absent().carries(null));
