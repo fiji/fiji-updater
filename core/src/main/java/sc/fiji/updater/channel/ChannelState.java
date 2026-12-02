@@ -47,16 +47,29 @@ import sc.fiji.updater.app.AppLayout;
  * </p>
  * <ul>
  * <li><b>Base channel.</b> A configuration file was found and declares no
- * channel. The installation predates channels, or has simply never been
- * upgraded past the base. Resolution proceeds against the site root.</li>
+ * channel, or the launcher named a configuration file that does not exist yet.
+ * The installation predates channels, or has simply never been upgraded past
+ * the base. Resolution proceeds against the site root.</li>
  * <li><b>A named channel.</b> A configuration file was found and declares one.
  * Resolution proceeds against that channel, falling back for sites that have
  * not published for it.</li>
- * <li><b>Unknown.</b> No configuration file could be located at all, which
- * happens whenever something other than the launcher started the JVM -- an IDE,
- * a test harness, PyImageJ, a wrapper script. The correct response is to refuse
- * to resolve and say so, never to assume the base channel.</li>
+ * <li><b>Unknown.</b> No configuration file could be located at all, and the
+ * launcher did not name one, which happens whenever something other than the
+ * launcher started the JVM -- an IDE, a test harness, PyImageJ, a wrapper
+ * script. The correct response is to refuse to resolve and say so, never to
+ * assume the base channel.</li>
  * </ul>
+ * <p>
+ * A launcher-named file that does not exist is the base channel rather than
+ * unknown because the file is not shipped: it is written only when something
+ * has local state to record, such as the memory settings, a Java the launcher
+ * installed, or a channel. Most installations have never had one. Moving off
+ * the base channel always writes it, so its absence says the installation never
+ * moved. The one thing this cannot tell apart is a user deleting the file from
+ * an installation that had moved; that installation then reads as the base
+ * channel, sees the newer channel's files as locally modified rather than
+ * replacing them, and is offered the move again.
+ * </p>
  * <p>
  * The channel lives in the launcher's CFG rather than in {@code db.xml.gz}
  * because the index is rewritten by whichever updater last touched it: an older
@@ -104,7 +117,13 @@ public final class ChannelState {
 	 *         unknown}.
 	 */
 	public static ChannelState read(final File appRoot) {
-		final File config = findConfigFile(appRoot);
+		final File declared = declaredConfigFile();
+		if (declared != null && !declared.exists()) {
+			// The launcher says where the file lives, and it has not been written
+			// yet: see the class description.
+			return new ChannelState(null, true, declared);
+		}
+		final File config = declared != null ? declared : findConfigFile(appRoot);
 		if (config == null) {
 			// No configuration file: we cannot tell the base channel apart from an
 			// upgraded installation whose launcher simply is not involved.
@@ -195,13 +214,17 @@ public final class ChannelState {
 			throw new IOException("No launcher configuration file to record the " +
 				"channel in; cannot change channel for this installation.");
 		}
+		final File dir = configFile.getParentFile();
+		if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
+			throw new IOException("Could not create " + dir);
+		}
 		Config.update(configFile, CHANNEL_KEY, channel == null ? "" : channel);
 		return new ChannelState(channel, true, configFile);
 	}
 
 	/**
-	 * Locates the launcher's configuration file: the one the launcher named, or
-	 * failing that the sole CFG in the installation's configuration directory.
+	 * Locates the launcher's configuration file when the launcher did not name
+	 * one: the sole CFG in the installation's configuration directory.
 	 * <p>
 	 * The fallback matters more than it looks. Without it, any JVM not started by
 	 * the launcher -- PyImageJ, CI, an IDE -- would see no channel at all, and a
@@ -210,11 +233,6 @@ public final class ChannelState {
 	 * </p>
 	 */
 	private static File findConfigFile(final File appRoot) {
-		final String declared = System.getProperty(AppLayout.CONFIG_FILE_PROPERTY);
-		if (declared != null && !declared.isEmpty()) {
-			final File file = new File(declared);
-			if (file.exists()) return file;
-		}
 		if (appRoot == null) return null;
 		final File dir = new File(appRoot, AppLayout.CONFIG_DIRECTORY);
 		final File[] candidates = dir.listFiles((d, name) -> //
@@ -233,5 +251,14 @@ public final class ChannelState {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The configuration file the launcher named, whether or not it exists, or
+	 * null if the JVM was not started by a launcher that names one.
+	 */
+	private static File declaredConfigFile() {
+		final String declared = System.getProperty(AppLayout.CONFIG_FILE_PROPERTY);
+		return declared == null || declared.isEmpty() ? null : new File(declared);
 	}
 }

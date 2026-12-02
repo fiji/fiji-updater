@@ -134,6 +134,48 @@ public class ChannelStateTest {
 		assertEquals("FromProperty", ChannelState.read(root).channel());
 	}
 
+	/**
+	 * The launcher naming a file that does not exist yet is the base channel:
+	 * the file is not shipped, and moving to any channel writes it.
+	 */
+	@Test
+	public void testMissingDeclaredConfigIsBaseChannel() throws IOException {
+		final File root = tmp.newFolder();
+		final File cfg = new File(new File(root, AppLayout.CONFIG_DIRECTORY),
+			"fiji.cfg");
+		System.setProperty(AppLayout.CONFIG_FILE_PROPERTY, cfg.getAbsolutePath());
+		final ChannelState state = ChannelState.read(root);
+		assertTrue(state.isKnown());
+		assertNull(state.channel());
+		assertEquals(cfg, state.configFile());
+	}
+
+	/**
+	 * Once the launcher names a file, no other is consulted, even when it is
+	 * missing: the launcher would read the one it named, not this one.
+	 */
+	@Test
+	public void testMissingDeclaredConfigIgnoresOthers() throws IOException {
+		final File root = appRootWithConfig("other.cfg",
+			ChannelState.CHANNEL_KEY + "=Elsewhere");
+		final File cfg = new File(new File(root, AppLayout.CONFIG_DIRECTORY),
+			"fiji.cfg");
+		System.setProperty(AppLayout.CONFIG_FILE_PROPERTY, cfg.getAbsolutePath());
+		assertNull(ChannelState.read(root).channel());
+	}
+
+	/** Recording a move creates the file, and its directory if need be. */
+	@Test
+	public void testWriteCreatesDeclaredConfig() throws IOException {
+		final File root = tmp.newFolder();
+		final File cfg = new File(new File(root, AppLayout.CONFIG_DIRECTORY),
+			"fiji.cfg");
+		System.setProperty(AppLayout.CONFIG_FILE_PROPERTY, cfg.getAbsolutePath());
+		ChannelState.read(root).write("B.floridae");
+		assertTrue(cfg.isFile());
+		assertEquals("B.floridae", ChannelState.read(root).channel());
+	}
+
 	/** Two configuration files with nothing to choose between them: unknown. */
 	@Test
 	public void testAmbiguousConfigIsUnknown() throws IOException {
