@@ -90,8 +90,22 @@ Once an installation has taken the hand-off (A1), `./fiji --update <command>`
 does the same thing.
 
 There is no command that prints the current channel. Read
-`config/jaunch/fiji.cfg`: `updater-channel=` with no value, or no such line,
-means the base channel (*Origin*). No file at all means *unknown*; see K1.
+`config/jaunch/fiji.cfg`: `updater-channel=` with no value, no such line, or
+no file at all means the base channel (*Origin*). A missing file counts as
+Origin only because the launcher names it, and `fupd` names it too. A JVM that
+names no CFG and finds none has an *unknown* channel (A13).
+
+For A13 you also need a way to run the command line as something other than
+the launcher would:
+
+```sh
+fupd_bare() {
+  app=$(cd "$1" && pwd); shift
+  "${JAVA:-java}" -Dscijava.app.directory="$app" \
+    -cp "$REPO/core/target/fiji-updater-3.0.0-SNAPSHOT.jar:$(ls "$app"/jars/scijava-common-*.jar "$app"/jars/parsington-*.jar "$app"/jars/app-launcher-*.jar | tr '\n' :)" \
+    sc.fiji.updater.cli.CommandLine "$@"
+}
+```
 
 ### 4. The maintainer installation
 
@@ -101,7 +115,6 @@ This one publishes to the sandbox. It stands in for the release engineer.
 export MAINT=~/channel-test/maint
 # Unpack a fresh Fiji-Latest archive into $MAINT, then:
 fupd "$MAINT" update                   # level with production (read-only)
-touch "$MAINT/config/jaunch/fiji.cfg"  # see K1
 fupd "$MAINT" edit-update-site Fiji-Latest http://127.0.0.1:8765/Fiji/ \
   file:localhost "$SANDBOX/Fiji/"
 fupd "$MAINT" list-not-uptodate        # expect nothing
@@ -205,7 +218,7 @@ so the result sheet can say which one was used.
 
 | Id        | What                                                  | Why                                                  |
 |-----------|-------------------------------------------------------|------------------------------------------------------|
-| `L-fresh` | Fiji-Latest, unpacked and not touched                 | What most users have; there is no `fiji.cfg` (K1)    |
+| `L-fresh` | Fiji-Latest, unpacked and not touched                 | What most users have; there is no `fiji.cfg`         |
 | `L-cfg`   | Fiji-Latest with a `fiji.cfg`                         | e.g. after *Edit › Options › Memory & Threads*       |
 | `S`       | Fiji-Stable, the ImageJ/Fiji/Java-8 trio, on Java 8   | Runs the old updater and must not notice channels    |
 
@@ -248,9 +261,9 @@ Now run setup step 6. A3 onwards need T.alpha to exist.
 **A3. The offer, declined.** Open the updater.
 - A dialog headed *T.alpha is available*. It lists what would change, names
   no lagging sites, and says Fiji will need to restart.
-- Click *Not now*. The main window should show the installation as up to date
-  on Origin. **Known to fail** (K5): it currently shows T.alpha's changes as
-  pending updates. Do not apply them. Close the updater, and check that
+- Click *Not now*. The main window shows the installation as up to date on
+  Origin: none of T.alpha's changes are offered as updates, and no core file
+  shows *T.alpha* in the Channel column. Close the updater, and check that
   `fiji.cfg` still has no channel.
 - Reopen, choose *Never ask again*, then reopen once more: no dialog. To reset,
   remove `skipChannelUpgradePrompt` from the updater preferences.
@@ -347,21 +360,49 @@ updater.
 installation's own channel directory changed.
 
 **A13. Refusals.** On a copy of a T.alpha installation, delete
-`config/jaunch/fiji.cfg`.
-- Opening the updater or running `./fiji --update list` shows "Cannot
-  determine which update channel this installation follows, so no update
-  sites were checked." Nothing is offered.
+`config/jaunch/fiji.cfg`, and run the command line with `fupd_bare` (setup
+step 3), which names no CFG, as an IDE or PyImageJ would.
+- `fupd_bare <copy> list` shows "Cannot determine which update channel this
+  installation follows, so no update sites were checked." Nothing is offered.
 - An upload fails with "no way to know which channel to publish to".
-- `./fiji --update upgrade` fails with "Cannot determine which update channel
-  this installation follows".
+- `fupd_bare <copy> upgrade` fails with "Cannot determine which update
+  channel this installation follows".
 
-**A14. A fresh installation after the first channel** (K1). Take `L-fresh`,
+**A14. A fresh installation after the first channel.** Take `L-fresh`,
 point it at the sandbox, take the hand-off (A1), and *then* mint the
-channel. Check `config/jaunch/fiji.cfg` exists before continuing. If it does
-not, open the updater.
-- **Currently**: every update site is refused, as in A13, and no upgrade is
-  offered. That is K1. Record it, because this is the state most real
-  installations would be in on minting day.
+channel. Make sure `config/jaunch/fiji.cfg` does *not* exist, since that is
+the state most real installations would be in on minting day.
+- Opening the updater reads every site normally, on Origin, and offers
+  T.alpha as in A3.
+- Accepting creates `config/jaunch/fiji.cfg` with `updater-channel=T.alpha`.
+  Then check as in A4.
+
+**A15. The channel list cannot be fetched.** On a copy of a T.alpha
+installation with `fiji.cfg` deleted, stop the sandbox server, and run
+`fupd_bare <copy> list`.
+- The refusal names both causes: "Cannot determine which update channel this
+  installation follows, and the list of channels could not be read from the
+  core update site". It must not read the installation as Origin.
+- Restart the server. With `fiji.cfg` restored, stop it again and run
+  `./fiji --update list`: there is no channel refusal, only the sites failing
+  to update.
+- On `$MAINT`, while it is on T.alpha, stop the server and upload to
+  `Plugin`. The upload stops with "Could not read the channel list", and
+  `$SANDBOX/Plugin/` is unchanged. A 404 for `channels.txt` is still read as
+  "no manifest", so hiding the file does not test this.
+
+**A16. A deleted CFG under the launcher.** On a copy of a T.alpha
+installation, delete `config/jaunch/fiji.cfg`, and open the updater from
+the launcher. This is the case K1's fix cannot tell apart from a fresh
+installation, so it reads as Origin.
+- Record what it shows. Likely: T.alpha's changed files as locally
+  modified (not offered as updates), the T.alpha-only script as local-only,
+  `glow.lut` offered for installation, and then T.alpha offered, either
+  straight away or once the installation is up to date. Nothing here has been
+  observed yet; whatever it does is the answer to whether this case needs a
+  marker besides the CFG.
+- `update` must not replace the locally modified files. Only `update-force`
+  would, so do not run it.
 
 ## Track B: Fiji-Stable
 
@@ -393,7 +434,8 @@ reads.
   and Java 21.
 - Does `config/jaunch/fiji.cfg` exist? If the migration installed Java, it
   should, because app-launcher records `jvm-dir` there. Record the answer
-  either way: without the file the migrated installation is in K1.
+  either way. Without the file the migrated installation reads as Origin,
+  which is correct for it, as long as the launcher names the file.
 - Then point Fiji-Latest at the sandbox and continue with A1 and A3–A7. That
   is the path a Fiji-Stable user actually takes to reach a channel.
 
@@ -402,11 +444,6 @@ reads.
 These are known and listed in `REMAINING-WORK.md`. The protocol runs into
 them on purpose, so that each one is seen once on a real installation.
 
-- **K1. No `fiji.cfg` means an unknown channel.** Fiji-Latest does not ship
-  `config/jaunch/fiji.cfg`. It appears only when something writes it: the
-  memory dialog, or app-launcher installing a Java. Without it
-  `ChannelState` answers *unknown*, and once any channel exists the updater
-  refuses every site and cannot upgrade (A13, A14).
 - **K2. The upgrade preview under-reports.** The GUI dialog, `upgrade` and
   `upgrade --simulate` list the installs and the stranded files, but not
   updates or removals of obsoleted files. Those actions are only decided in
@@ -420,21 +457,12 @@ them on purpose, so that each one is seen once on a real installation.
 - **K4. Channel name case.** Not canonicalized. On macOS and Windows the
   sandbox serves `t.alpha/` for `T.alpha/`; Linux servers do not. To see
   production behavior, run the sandbox on Linux.
-- **K5. A declined offer leaves the session on the offered channel.**
-  `ChannelUpgrade.reconcile` pins the collection to the target, and
-  `ChannelUpgradePrompt` does not undo that when the user says *Not now*,
-  chooses *Never ask again*, or the examination fails. The main window then
-  offers the target channel's files as updates, on an installation that
-  still declares the old channel (A3).
-- **K6. An unreachable manifest reads as "no channels".** Demonstrate it on a
-  T.alpha copy: delete `fiji.cfg`, then
-  `mv "$SANDBOX/Fiji/channels.txt" "$SANDBOX/Fiji/channels.txt.hidden"`.
-  Instead of refusing as in A13, the updater now reads the installation as
-  Origin. It offers to install `glow.lut` again, shows T.alpha's changed
-  files as locally modified, and shows the T.alpha-only script as local-only.
-  From there, `update-force` would downgrade the installation. This is the
-  mass-downgrade path, reached here through a 404 where in the field it would
-  be a network failure. Restore both files afterwards.
+
+Fixed since this protocol was first written, and now covered by A3, A13,
+A14 and A15: a missing `fiji.cfg` read as an unknown channel (was K1), a
+declined offer left the session on the offered channel (was K5), and an
+unreachable channel list read as "no channels" (was K6). The K numbers are
+kept so that older result sheets still make sense.
 
 Not covered: mirrors (these are compiled in, point at production, and have no
 selector yet), the `sites.yml` switch, and site ids.

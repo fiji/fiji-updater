@@ -16,23 +16,15 @@ and `FileObject` encapsulation — have both landed.
 ## Found while dry-running the manual test protocol
 
 `CHANNEL-TESTING.md` is the protocol. A command-line dry run of it against a
-sandbox site turned up three things. The first two should be fixed before
-people spend time on the GUI cases, because the protocol walks straight into
-them.
+sandbox site turned up three things.
 
-- **A declined upgrade leaves the session on the offered channel.**
-  `ChannelUpgrade.reconcile` calls `files.pinChannel(to)` and re-reads every
-  site against the target. `ChannelUpgradePrompt.offer` never undoes that:
-  not on *Not now*, not on *Never ask again*, and not when `reconcile`
-  throws. `FijiUpdater` then opens the main window on that same collection,
-  which offers the target channel's files as ordinary updates while the
-  installation still declares the old channel. Applying them produces the
-  disagreement between files and declaration that `ChannelUpgrade` exists to
-  prevent. Seen headlessly: after a declined reconcile, `getChannel()` is the
-  target, `getDeclaredChannelState()` is Origin, and a file the target
-  changed reads `UPDATEABLE`. Wanted: unpin and re-read on every path out of
-  the prompt that does not commit, or reconcile against a copy of the
-  collection.
+- **A declined upgrade leaves the session on the offered channel — fixed.**
+  `ChannelUpgrade.reconcile` now resolves the target channel into a separate
+  collection, `targetFiles()`, which staging, installing and committing work
+  on. The caller's collection is never re-resolved, so declining is just
+  dropping the `ChannelUpgrade`. A side effect: the per-site timestamp reset
+  in `reconcile` now takes effect. It used to run before re-reading the local
+  index, which replaced the sites it had reset.
 
 - **The upgrade preview under-reports.** Updates and the removal of
   obsoleted files are only decided in `ChannelUpgrade.stage`, which touches
@@ -43,21 +35,18 @@ them.
   outcome was correct; only the preview was wrong. Wanted: have `reconcile`
   compute the full plan without touching disk, and have `stage` carry it out.
 
-- **Most Fiji-Latest installations have no `fiji.cfg`.** `ChannelState` treats
-  a missing launcher CFG as *unknown*, on the assumption that the launcher
-  always leaves one. It does not: `config/jaunch/fiji.cfg` is not shipped (the
-  Checksummer's allow list keeps it off update sites) and is written only by
-  the memory dialog or by app-launcher installing a Java. On an untouched
-  installation, the first channel minted makes `XMLFileDownloader` refuse
-  every site, and `ChannelUpgrade` refuses to move it. The refusal is right
-  for a JVM the launcher did not start. It is wrong when
-  `scijava.app.config-file` names a CFG that simply does not exist yet. That
-  is the launcher saying where the file would be, which, since `commit` always
-  writes the file, means the installation was never moved off the base
-  channel. The residual risk is a user deleting the CFG from an upgraded
-  installation. Decide whether that case is worth a marker somewhere other
-  than the CFG. `ChannelState.write` must also create the file rather than
-  refuse.
+- **Most Fiji-Latest installations have no `fiji.cfg` — fixed.** When
+  `scijava.app.config-file` names a CFG that does not exist, `ChannelState`
+  now reads the base channel rather than *unknown*, and `write` creates the
+  file. A JVM that names no CFG and finds none is still *unknown*, and still
+  refused once channels exist.
+
+  *Open:* a user deleting the CFG from an upgraded installation now reads as
+  Origin. The newer channel's files then show as locally modified rather than
+  being replaced, so an ordinary update does not downgrade them, but
+  `update-force` would. Case A16 of the protocol is there to see what it
+  actually looks like before deciding whether it is worth a second marker
+  somewhere other than the CFG.
 
 ## Blockers before the first channel is minted
 
@@ -96,8 +85,15 @@ is exactly when it will be too late to notice.
     it.
   - The available-site list is unreachable — yields an empty list, local sites
     are all kept, nothing is deleted. Mild; leave it.
-  - The core site's `channels.txt` is unreachable — yields an empty channel
-    list, which *means* "no channel exists". This is the one. `ChannelManifest`
+  - The core site's `channels.txt` is unreachable — *fixed*.
+    `ChannelManifest.read` now answers *unreadable* for anything but a
+    missing file, `FilesCollection.channelsMayExist` counts that as "might",
+    and the downloader, reader and uploader refuse an unknown channel against
+    it. Uploading to a channel also refuses when the site's own manifest is
+    unreadable, which would otherwise have been rewritten without the
+    channels it already listed. What follows is the original analysis.
+
+    It yielded an empty channel list, which *means* "no channel exists". `ChannelManifest`
     conflates absent with unfetchable deliberately, and for a third-party site
     that is right; for the core site it stops being right the moment a channel
     exists. The case it lets through is the dangerous one: an installation that
