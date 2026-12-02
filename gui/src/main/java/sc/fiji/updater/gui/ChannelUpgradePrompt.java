@@ -138,7 +138,7 @@ public class ChannelUpgradePrompt {
 			.append(". Moving to ").append(target).append(" would:</p><ul>");
 
 		int updates = 0, installs = 0;
-		for (final FileObject file : files.changes()) {
+		for (final FileObject file : upgrade.targetFiles().changes()) {
 			if (file.getAction() == null) continue;
 			switch (file.getAction()) {
 				case INSTALL: installs++; break;
@@ -166,7 +166,8 @@ public class ChannelUpgradePrompt {
 		}
 		sb.append("</ul>");
 
-		final List<String> lagging = laggingSites(upgrade.to());
+		final List<String> lagging =
+			laggingSites(upgrade.targetFiles(), upgrade.to());
 		if (!lagging.isEmpty()) {
 			sb.append("<p>These update sites have not published for ")
 				.append(target).append(" yet:<br><i>").append(summarize(lagging))
@@ -183,18 +184,25 @@ public class ChannelUpgradePrompt {
 			0);
 	}
 
-	/** Sites carrying channels but not the one being moved to. */
-	private List<String> laggingSites(final String channel) {
+	/**
+	 * Sites carrying channels but not the one being moved to.
+	 *
+	 * @param target the installation as resolved against that channel, which is
+	 *          what knows which channel each site was read from.
+	 */
+	private static List<String> laggingSites(final FilesCollection target,
+		final String channel)
+	{
 		final List<String> lagging = new java.util.ArrayList<>();
-		for (final String name : files.getUpdateSiteNames(false)) {
-			final sc.fiji.updater.UpdateSite site = files.getUpdateSite(name, true);
+		for (final String name : target.getUpdateSiteNames(false)) {
+			final UpdateSite site = target.getUpdateSite(name, true);
 			if (site == null) continue;
 			// The core site is never one of the laggards. It either serves the
 			// target channel -- which is where the offer of the upgrade came from
 			// in the first place -- or the upgrade fails outright and says so.
-			if (files.isCoreSite(site)) continue;
+			if (target.isCoreSite(site)) continue;
 			if (channel != null && channel.equals(site.getChannel())) continue;
-			if (sc.fiji.updater.channel.ChannelManifest.read(files.sourceURL(site))
+			if (ChannelManifest.read(target.sourceURL(site))
 				.isPresent())
 			{
 				lagging.add(name);
@@ -207,7 +215,8 @@ public class ChannelUpgradePrompt {
 		final Progress progress = frame.getProgress("Upgrading to " + target);
 		try {
 			upgrade.stage();
-			final Installer installer = new Installer(files, progress);
+			final Installer installer =
+				new Installer(upgrade.targetFiles(), progress);
 			installer.start();
 			installer.done();
 

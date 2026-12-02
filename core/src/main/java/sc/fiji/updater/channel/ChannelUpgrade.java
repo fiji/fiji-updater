@@ -72,6 +72,15 @@ import sc.fiji.updater.progress.Progress;
  * site name unchanged and alters only what each one offers, so the comparison
  * has to be over the file set itself.
  * </p>
+ * <h2>Two collections</h2>
+ * <p>
+ * The installation's own collection is never re-resolved. {@link #reconcile}
+ * reads the target channel into a separate one, {@link #targetFiles()}, and
+ * everything after it -- staging, installing, committing -- works on that.
+ * Declining an upgrade is therefore a matter of dropping this object: the
+ * caller's collection still describes the channel the installation declares,
+ * so whatever it shows next is what an ordinary update would do.
+ * </p>
  *
  * @author Curtis Rueden
  * @see Channels
@@ -84,7 +93,7 @@ public class ChannelUpgrade {
 
 	private final Set<String> wasManaged = new LinkedHashSet<>();
 	private final List<String> stranded = new ArrayList<>();
-	private boolean reconciled;
+	private FilesCollection target;
 
 	/**
 	 * Prepares to move the given installation to the given channel.
@@ -172,11 +181,15 @@ public class ChannelUpgrade {
 	}
 
 	/**
-	 * Re-resolves every update site against the target channel and works out what
+	 * Resolves every update site against the target channel and works out what
 	 * the move would do, without changing anything on disk.
+	 * <p>
+	 * The result is in {@link #targetFiles()}. The collection this upgrade was
+	 * made for is left as it was.
+	 * </p>
 	 *
 	 * @param progress where to report progress.
-	 * @return the warnings gathered while re-reading the update sites.
+	 * @return the warnings gathered while reading the update sites.
 	 */
 	public String reconcile(final Progress progress) throws Exception {
 		if (files.isEmpty()) {
@@ -199,27 +212,44 @@ public class ChannelUpgrade {
 			}
 		}
 
+		// A fresh collection for the target channel, read from the same local
+		// index, so that the caller's own stays on the declared channel whatever
+		// happens next.
+		final FilesCollection resolved =
+			new FilesCollection(files.log, files.getAppRoot());
+		resolved.setChannels(files.getChannels());
+		resolved.pinChannel(to);
+		resolved.tryLoadingCollection();
+
 		// The stored per-site timestamps describe the indexes of the channel we
 		// are leaving. Against a different index they mean nothing -- they may be
 		// older or newer than anything in it -- and they drive the "seen this
-		// before" logic, so they are cleared rather than reinterpreted.
-		for (final UpdateSite site : files.getUpdateSites(true)) {
+		// before" logic, so they are cleared rather than reinterpreted. Note this
+		// has to follow loading the local index, which replaces the sites.
+		for (final UpdateSite site : resolved.getUpdateSites(true)) {
 			site.setTimestamp(0);
 		}
-
-		files.pinChannel(to);
-		final String warnings = files.downloadIndexAndChecksum(progress);
+		final String warnings = resolved.reloadCollectionAndChecksum(progress);
 
 		stranded.clear();
-		for (final FileObject file : files.values()) {
+		for (final FileObject file : resolved.values()) {
 			if (!wasManaged.contains(file.getFilename())) continue;
 			if (file.getUpdateSite() != null) continue; // still offered by someone
 			if (!file.isLocalOnly()) continue;
 			stranded.add(file.getFilename());
 		}
 		Collections.sort(stranded);
-		reconciled = true;
+		target = resolved;
 		return warnings;
+	}
+
+	/**
+	 * The installation as resolved against the target channel: what to show as
+	 * the move's changes, and what to hand to the {@code Installer}. Null until
+	 * {@link #reconcile} has run.
+	 */
+	public FilesCollection targetFiles() {
+		return target;
 	}
 
 	/**
@@ -243,15 +273,15 @@ public class ChannelUpgrade {
 	public void stage() throws IOException {
 		requireReconciled();
 		for (final String filename : stranded) {
-			final FileObject file = files.get(filename);
-			if (file != null) file.stageForUninstall(files);
+			final FileObject file = target.get(filename);
+			if (file != null) file.stageForUninstall(target);
 		}
-		for (final FileObject file : files.values()) {
+		for (final FileObject file : target.values()) {
 			if (file.getUpdateSite() == null) continue;
 			switch (file.getStatus()) {
 				case OBSOLETE:
 				case OBSOLETE_MODIFIED:
-					file.stageForUninstall(files);
+					file.stageForUninstall(target);
 					break;
 				case INSTALLED:
 					break;
@@ -259,7 +289,7 @@ public class ChannelUpgrade {
 					// Force, because a file that differs from the target channel's
 					// version reads as "locally modified" whether the user modified it
 					// or the previous channel simply shipped something else.
-					file.setFirstValidAction(files, Action.UPDATE, Action.INSTALL);
+					file.setFirstValidAction(target, Action.UPDATE, Action.INSTALL);
 					break;
 			}
 		}
@@ -342,11 +372,11 @@ public class ChannelUpgrade {
 	public void commit() throws Exception {
 		requireReconciled();
 		files.getDeclaredChannelState().write(to);
-		files.write();
+		target.write();
 	}
 
 	private void requireReconciled() {
-		if (!reconciled) {
+		if (target == null) {
 			throw new IllegalStateException("reconcile() must run first");
 		}
 	}

@@ -252,7 +252,7 @@ public class CommandLine {
 			log.info("  [REMOVE] " + filename +
 				" (not offered by " + ChannelUpgrade.describe(upgrade.to()) + ")");
 		}
-		for (final FileObject file : files.changes()) {
+		for (final FileObject file : upgrade.targetFiles().changes()) {
 			log.info("  [" + file.getAction() + "] " + file.getFilename());
 		}
 
@@ -263,7 +263,8 @@ public class CommandLine {
 
 		try {
 			upgrade.stage();
-			final Installer installer = new Installer(files, progress);
+			final Installer installer =
+				new Installer(upgrade.targetFiles(), progress);
 			installer.start();
 			installer.done();
 

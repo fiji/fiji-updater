@@ -148,7 +148,7 @@ public class ChannelUpgradeTest {
 
 		upgrade.stage();
 		assertEquals(FileObject.Action.UNINSTALL,
-			collection.get("macros/drop.ijm").getAction());
+			upgrade.targetFiles().get("macros/drop.ijm").getAction());
 	}
 
 	/** A file both channels offer is not disturbed. */
@@ -254,24 +254,59 @@ public class ChannelUpgradeTest {
 		assertFalse(up.isDowngrade());
 	}
 
-	/** The stored per-site timestamps describe the old channel's indexes, so
-	 * they are cleared rather than compared against a different index. */
+	/**
+	 * The stored per-site timestamps describe the old channel's indexes, so
+	 * they are cleared rather than compared against a different index. Were
+	 * they kept, a file the target offers but this installation lacks would not
+	 * be listed as an install whenever the last check postdated it.
+	 */
 	@Test
 	public void testPerSiteTimestampsAreReset() throws Exception {
-		files = initialize("macros/keep.ijm");
+		files = initialize("macros/keep.ijm", "macros/missing.ijm");
 		final File ijRoot = files.prefix("");
 		declareChannel(ijRoot, null);
 		CHANNELS_IN_EXISTENCE = Arrays.asList(CHANNEL);
 		publishChannelWithout(getWebRoot(files), CHANNEL, "macros/keep.ijm");
+		assertTrue(files.prefix("macros/missing.ijm").delete());
 
 		final FilesCollection collection = loaded(ijRoot);
-		final UpdateSite site =
-			collection.getUpdateSite(FilesCollection.DEFAULT_UPDATE_SITE, false);
-		site.setTimestamp(29991231235959L); // absurdly far in the future
+		collection.getUpdateSite(FilesCollection.DEFAULT_UPDATE_SITE, false)
+			.setTimestamp(29991231235959L); // absurdly far in the future
+		collection.write();
 
-		new ChannelUpgrade(collection, CHANNEL).reconcile(progress);
-		assertTrue("a timestamp from the old channel must not survive",
-			site.getTimestamp() < 29991231235959L);
+		final ChannelUpgrade upgrade = new ChannelUpgrade(collection, CHANNEL);
+		upgrade.reconcile(progress);
+		assertEquals("a timestamp from the old channel must not survive",
+			FileObject.Action.INSTALL,
+			upgrade.targetFiles().get("macros/missing.ijm").getAction());
+	}
+
+	/**
+	 * Examining an upgrade must leave the installation's own collection on the
+	 * channel it declares. Otherwise declining the upgrade -- or failing to
+	 * examine it -- leaves a session offering the target channel's files as
+	 * ordinary updates, which would put files and declaration at odds.
+	 */
+	@Test
+	public void testReconcileLeavesTheCollectionOnItsChannel() throws Exception {
+		files = initialize("macros/keep.ijm", "macros/drop.ijm");
+		final File ijRoot = files.prefix("");
+		declareChannel(ijRoot, null);
+		CHANNELS_IN_EXISTENCE = Arrays.asList(CHANNEL);
+		publishChannelWithout(getWebRoot(files), CHANNEL, "macros/drop.ijm");
+
+		final FilesCollection collection = loaded(ijRoot);
+		final ChannelUpgrade upgrade = new ChannelUpgrade(collection, CHANNEL);
+		upgrade.reconcile(progress);
+		assertEquals(Arrays.asList("macros/drop.ijm"), upgrade.stranded());
+
+		assertNull(collection.getChannel());
+		final FileObject drop = collection.get("macros/drop.ijm");
+		assertEquals(FileObject.Status.INSTALLED, drop.getStatus());
+		assertEquals(FilesCollection.DEFAULT_UPDATE_SITE, drop.getUpdateSite());
+		assertFalse(collection.changes().iterator().hasNext());
+
+		assertEquals(CHANNEL, upgrade.targetFiles().getChannel());
 	}
 
 	/**
