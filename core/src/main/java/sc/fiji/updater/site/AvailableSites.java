@@ -80,7 +80,7 @@ public final class AvailableSites {
 		else System.out.println("[INFO] Reading available sites from " + url);
 
 		final Map<String, UpdateSite> result = new LinkedHashMap<>();
-		for (final UpdateSite site : SiteList.parse(download(url))) {
+		for (final UpdateSite site : SiteList.parse(download(url), log)) {
 			result.put(site.getURL(), site);
 		}
 		return result;

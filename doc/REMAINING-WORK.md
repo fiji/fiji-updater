@@ -125,18 +125,22 @@ is exactly when it will be too late to notice.
 
 ## Depends on `list-of-update-sites`
 
-- **Consume `sites.yml` directly — landed.** `SiteList` parses the narrow
-  subset the file uses by hand, with no YAML dependency, and fails the whole
-  read on anything outside it; a failed read is the existing "list
-  unreachable" path, which keeps every local site. The one deliberate
-  exception is an unknown key, which is passed over along with anything nested
-  under it: failing on those would mean no field could ever be added to the
-  list without every deployed updater refusing it. The real `sites.yml` is the
-  test fixture, and wants refreshing now and then, since the subset is only
-  correct relative to what the file contains. Note that the list's CI checks
-  only that the YAML is well formed, not that it keeps this shape, so a PR
-  there can still break the updater; a shape check in `build.sh` would close
-  that.
+- **Consume `sites.yml` directly — landed.** `SiteList` reads the narrow
+  subset the file uses by hand, with no YAML dependency, and grades what it
+  cannot read by how much is lost. An unknown key is passed over with an
+  info message, once per key, so that the list can grow fields without
+  deployed updaters refusing it. A problem confined to one entry is a
+  warning: the entry is skipped up to where the next one starts, or for a
+  malformed optional value just that value is ignored. Only a file that is
+  not a list of sites at all -- including the HTML page a captive portal
+  serves -- is an error, which takes the existing "list unreachable" path
+  and keeps every local site. A skipped entry is not removed from
+  installations that have it; it only goes unrefreshed.
+
+  The real `sites.yml` is the test fixture, which must parse without a
+  single message, and wants refreshing now and then. The list's CI checks
+  the same shape strictly, in `validate-sites.py`, so that the leniency
+  here is a safety net rather than something the list relies on.
 
   Descriptions and maintainers are Markdown in the file and are reduced to
   plain text, as the old generated page did. The `id` key is read but not yet

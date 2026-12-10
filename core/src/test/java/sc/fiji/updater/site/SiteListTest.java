@@ -39,11 +39,17 @@ import static org.junit.Assert.fail;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
+import org.scijava.log.LogLevel;
+import org.scijava.log.LogListener;
+import org.scijava.log.LogMessage;
+import org.scijava.log.LogSource;
+import org.scijava.log.Logger;
 
 import sc.fiji.updater.UpdateSite;
 
@@ -57,15 +63,23 @@ import sc.fiji.updater.UpdateSite;
  */
 public class SiteListTest {
 
+	private static final String A = "  - name: \"A\"\n" +
+		"    url: \"https://a.example/\"\n";
+
+	private static final String B = "  - name: \"B\"\n" +
+		"    url: \"https://b.example/\"\n";
+
 	@Test
 	public void testRealSiteList() throws IOException {
 		final String text = fixture();
-		final List<UpdateSite> sites = SiteList.parse(text);
+		final Log log = new Log();
+		final List<UpdateSite> sites = SiteList.parse(text, log);
 
-		// Every entry made it: none were skipped.
+		// Every entry made it, and nothing needed saying about any of them.
 		final int entries = text.split("\n  - name: ", -1).length - 1;
 		assertTrue(entries > 300);
 		assertEquals(entries, sites.size());
+		assertEquals(new ArrayList<>(), log.messages);
 
 		final Map<String, UpdateSite> byName = new HashMap<>();
 		for (final UpdateSite site : sites) {
@@ -122,11 +136,29 @@ public class SiteListTest {
 		assertEquals("one two\nthree indented four", site.getDescription());
 	}
 
+	/** Valid YAML the list does not use today, but might. */
 	@Test
-	public void testUnknownKeysArePassedOver() throws IOException {
-		final List<UpdateSite> sites = SiteList.parse("sites:\n" +
+	public void testBlankLinesAndCommentsBetweenKeys() throws IOException {
+		final Log log = new Log();
+		final List<UpdateSite> sites = SiteList.parse("# The list.\n" +
+			"sites: # all of them\n" +
 			"  - name: \"A\"\n" +
+			"\n" +
+			"    # The URL.\n" +
 			"    url: \"https://a.example/\"\n" +
+			"    obsolete: true\n" +
+			"\n" + B, log);
+		assertEquals(2, sites.size());
+		assertEquals("https://a.example/", sites.get(0).getURL());
+		assertTrue(sites.get(0).isObsolete());
+		assertEquals(new ArrayList<>(), log.messages);
+	}
+
+	@Test
+	public void testUnknownKeysAreInformation() throws IOException {
+		final Log log = new Log();
+		final List<UpdateSite> sites = SiteList.parse("version: 2\n" +
+			"sites:\n" + A +
 			"    future: \"scalar\"\n" +
 			"    nested:\n" +
 			"      - \"x\"\n" +
@@ -134,44 +166,79 @@ public class SiteListTest {
 			"      - \"y\"\n" +
 			"    description: >-\n" +
 			"      A site.\n" +
-			"\n" +
-			"  - name: \"B\"\n" +
-			"    url: \"https://b.example/\"\n");
+			"\n" + B +
+			"    future: \"again\"\n" +
+			"extra:\n" +
+			"  more: \"stuff\"\n", log);
 		assertEquals(2, sites.size());
 		assertEquals("A site.", sites.get(0).getDescription());
 		assertEquals("B", sites.get(1).getName());
 		assertFalse(sites.get(1).isObsolete());
 		assertNull(sites.get(1).getDescription());
 		assertNull(sites.get(1).getMaintainer());
+		// Once per key, however often it appears.
+		assertEquals(4, log.messages.size());
+		for (final String message : log.messages) {
+			assertTrue(message, message.startsWith("INFO "));
+		}
+		assertTrue(log.messages.get(1), log.messages.get(1).contains("line 5"));
 	}
 
 	@Test
-	public void testStrayShapesAreRefused() {
-		final String entry = "sites:\n  - name: \"A\"\n";
+	public void testBrokenEntriesAreSkippedWithAWarning() throws IOException {
+		assertSkipsA("  - name: A\n    url: \"https://a.example/\"\n");
+		assertSkipsA("  - name: 'A'\n    url: \"https://a.example/\"\n");
+		assertSkipsA("  - name: \"A\"\n    url: \"https://a.example/\\x\"\n");
+		assertSkipsA("  - name: \"A\"\n");
+		assertSkipsA("  - url: \"https://a.example/\"\n");
+		assertSkipsA(A + "    url: \"https://b.example/\"\n");
+		assertSkipsA("  - name: \"A\"\n     url: \"https://a.example/\"\n");
+		assertSkipsA("  - name: \"A\"\n\turl: \"https://a.example/\"\n");
+		assertSkipsA("  - just a string\n");
+		// Lines belonging to no site cost nothing else.
+		final Log log = new Log();
+		final List<UpdateSite> sites = SiteList.parse("sites:\n" +
+			"    stray: \"line\"\n" + B, log);
+		assertEquals(1, sites.size());
+		assertEquals(1, log.messages.size());
+		assertTrue(log.messages.get(0).startsWith("WARNING "));
+	}
+
+	@Test
+	public void testMalformedOptionalValuesAreIgnoredWithAWarning()
+		throws IOException
+	{
+		final Log log = new Log();
+		final List<UpdateSite> sites = SiteList.parse("sites:\n" + A +
+			"    obsolete: yes\n" +
+			"    description: |\n" +
+			"      literal\n" +
+			"    maintainers:\n" +
+			"      - \"Somebody\"\n" +
+			"      - Nobody\n" + B, log);
+		assertEquals(2, sites.size());
+		final UpdateSite a = sites.get(0);
+		assertFalse(a.isObsolete());
+		assertNull(a.getDescription());
+		assertEquals("Somebody", a.getMaintainer());
+		assertEquals(3, log.messages.size());
+		for (final String message : log.messages) {
+			assertTrue(message, message.startsWith("WARNING "));
+		}
+	}
+
+	@Test
+	public void testUnreadableListsAreErrors() {
+		assertRefused("");
 		assertRefused("nothing: here\n");
 		assertRefused("sites:\n");
-		// Unquoted, single-quoted, and badly escaped values.
-		assertRefused("sites:\n  - name: A\n    url: \"https://a.example/\"\n");
-		assertRefused("sites:\n  - name: 'A'\n    url: \"https://a.example/\"\n");
-		assertRefused(entry + "    url: \"https://a.example/\\x\"\n");
-		// No URL; a duplicated one.
-		assertRefused(entry);
-		assertRefused(entry + "    url: \"https://a.example/\"\n" +
-			"    url: \"https://b.example/\"\n");
-		// Anything but true or false.
-		assertRefused(entry + "    url: \"https://a.example/\"\n" +
-			"    obsolete: yes\n");
-		// Misindented keys and entries, and tabs.
-		assertRefused(entry + "     url: \"https://a.example/\"\n");
-		assertRefused(entry + "\turl: \"https://a.example/\"\n");
-		assertRefused(entry + "    url: \"https://a.example/\"\n" +
-			"   - name: \"B\"\n    url: \"https://b.example/\"\n");
-		// A blank line in the middle of an entry would leave its remainder
-		// attached to nothing.
-		assertRefused(entry + "\n    url: \"https://a.example/\"\n");
-		// A block scalar of a kind not used.
-		assertRefused(entry + "    url: \"https://a.example/\"\n" +
-			"    description: |\n      text\n");
+		assertRefused("sites: \"inline\"\n" + A);
+		assertRefused("sites:\n" + A + "sites:\n" + B);
+		// Every entry broken: nothing listed at all.
+		assertRefused("sites:\n  - name: A\n");
+		// What a captive portal or a proxy serves instead.
+		assertRefused("<!DOCTYPE html>\n<html><body>Please log in.</body></html>\n");
+		assertRefused("  sites:\n" + A);
 	}
 
 	@Test
@@ -187,16 +254,26 @@ public class SiteListTest {
 	}
 
 	private static UpdateSite parseOne(final String keys) throws IOException {
-		final List<UpdateSite> sites = SiteList.parse("sites:\n" +
-			"  - name: \"A\"\n" +
-			"    url: \"https://a.example/\"\n" + keys);
+		final Log log = new Log();
+		final List<UpdateSite> sites = SiteList.parse("sites:\n" + A + keys, log);
 		assertEquals(1, sites.size());
+		assertEquals(new ArrayList<>(), log.messages);
 		return sites.get(0);
+	}
+
+	/** Asserts the given entry is skipped with a warning, and B is still read. */
+	private static void assertSkipsA(final String entry) throws IOException {
+		final Log log = new Log();
+		final List<UpdateSite> sites = SiteList.parse("sites:\n" + entry + B, log);
+		assertEquals(entry, 1, sites.size());
+		assertEquals(entry, "B", sites.get(0).getName());
+		assertEquals(entry, 1, log.messages.size());
+		assertTrue(log.messages.get(0), log.messages.get(0).startsWith("WARNING "));
 	}
 
 	private static void assertRefused(final String text) {
 		try {
-			SiteList.parse(text);
+			SiteList.parse(text, new Log());
 			fail("Accepted:\n" + text);
 		}
 		catch (final IOException e) {
@@ -210,5 +287,42 @@ public class SiteListTest {
 		{
 			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
 		}
+	}
+
+	/** Records what is logged, as "LEVEL message". */
+	private static class Log implements Logger {
+
+		final List<String> messages = new ArrayList<>();
+
+		@Override
+		public void alwaysLog(final int level, final Object msg,
+			final Throwable t)
+		{
+			messages.add(LogLevel.prefix(level) + " " + msg);
+		}
+
+		@Override
+		public LogSource getSource() {
+			return LogSource.newRoot();
+		}
+
+		@Override
+		public int getLevel() {
+			return LogLevel.TRACE;
+		}
+
+		@Override
+		public Logger subLogger(final String name, final int level) {
+			return this;
+		}
+
+		@Override
+		public void addLogListener(final LogListener listener) {}
+
+		@Override
+		public void removeLogListener(final LogListener listener) {}
+
+		@Override
+		public void notifyListeners(final LogMessage message) {}
 	}
 }
