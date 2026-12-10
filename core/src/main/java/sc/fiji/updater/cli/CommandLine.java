@@ -1349,6 +1349,7 @@ public class CommandLine {
 		for (final String name : args) {
 			final UpdateSite site = files.getUpdateSite(name, true);
 			System.out.print(name + (site.isActive() ? "" : " (DISABLED)")
+					+ (site.isObsolete() ? " (OBSOLETE)" : "")
 					+ ": " + site.getURL());
 			if (site.getUploadDirectory() == null)
 				System.out.println();
