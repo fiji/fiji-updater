@@ -140,7 +140,12 @@ is exactly when it will be too late to notice.
   The real `sites.yml` is the test fixture, which must parse without a
   single message, and wants refreshing now and then. The list's CI checks
   the same shape strictly, in `validate-sites.py`, so that the leniency
-  here is a safety net rather than something the list relies on.
+  here is a safety net rather than something the list relies on. The rule
+  between the two: the validator passes only what every released updater
+  reads silently. So once a reader ships, the validator can never be
+  loosened past it. `shape-cases.txt`, owned by the list and copied here
+  like the fixture, records for each small case what the updater does and
+  whether the validator passes; both sides run it.
 
   Descriptions and maintainers are Markdown in the file and are reduced to
   plain text, as the old generated page did. The `id` key is read but not yet

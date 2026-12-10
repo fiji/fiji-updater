@@ -83,6 +83,10 @@ import sc.fiji.updater.UpdateSite;
  * serves in its place.</li>
  * </ul>
  * <p>
+ * Comments are read as YAML reads them, on lines of their own or at the end
+ * of one, as are blank lines between keys.
+ * </p>
+ * <p>
  * Note that skipping an entry does not remove the site from an installation
  * that already has it: it only goes unrefreshed, and undiscoverable, until
  * the list is fixed. The list's own CI checks the shape strictly, so none of
@@ -96,6 +100,12 @@ final class SiteList {
 
 	/** Indentation of each entry's keys. */
 	private static final int KEY_INDENT = 4;
+
+	/** A comment after a value: whitespace, then a {@code #}. */
+	private static final Pattern END_COMMENT = Pattern.compile("\\s+#");
+
+	/** A comment in an unquoted value: a {@code #} at its start or after whitespace. */
+	private static final Pattern COMMENT = Pattern.compile("(^|\\s)#");
 
 	private static final Pattern KEY_VALUE =
 		Pattern.compile("([A-Za-z][A-Za-z0-9_-]*):(?: +(.*))?");
@@ -143,7 +153,7 @@ final class SiteList {
 				continue;
 			}
 			if (sites != null) throw error(i, "duplicate 'sites'");
-			if (!isEmpty(m.group(2))) {
+			if (!isEmpty(stripComment(m.group(2)))) {
 				throw error(i, "expected the sites on the following lines");
 			}
 			i++;
@@ -194,7 +204,7 @@ final class SiteList {
 			final Matcher m = KEY_VALUE.matcher(line.substring(KEY_INDENT));
 			if (!m.matches()) throw new EntryProblem(at, "expected 'key: value'");
 			final String key = m.group(1);
-			final String value = m.group(2);
+			final String value = stripComment(m.group(2));
 			i++;
 			switch (key) {
 				case "name":
@@ -303,7 +313,7 @@ final class SiteList {
 			final String item = lines[next];
 			final String s = indent(item) == KEY_INDENT + 2 && //
 				item.startsWith("- ", KEY_INDENT + 2) ? //
-					quoted(item.substring(KEY_INDENT + 4)) : null;
+					quoted(stripComment(item.substring(KEY_INDENT + 4))) : null;
 			if (s == null) {
 				warn(next, "ignoring a maintainer that is not '- \"...\"'");
 				skipNested(KEY_INDENT + 2);
@@ -389,6 +399,38 @@ final class SiteList {
 			}
 		}
 		return sb.toString();
+	}
+
+	/**
+	 * Removes an end-of-line comment from a value: a {@code #} preceded by
+	 * whitespace, outside a double-quoted string, and everything after it.
+	 * <p>
+	 * Note: a value that starts a quoted string it never closes, or has
+	 * something other than a comment after it, is returned as it is, so that
+	 * {@link #quoted} refuses it.
+	 * </p>
+	 */
+	static String stripComment(final String value) {
+		if (value == null) return null;
+		if (value.startsWith("\"")) {
+			final int end = closingQuote(value);
+			if (end < 0) return value;
+			final String rest = value.substring(end);
+			return rest.trim().isEmpty() || END_COMMENT.matcher(rest).lookingAt() ? //
+				value.substring(0, end) : value;
+		}
+		final Matcher m = COMMENT.matcher(value);
+		return (m.find() ? value.substring(0, m.start()) : value).trim();
+	}
+
+	/** Index just past the closing quote of a leading quoted string, or -1. */
+	private static int closingQuote(final String value) {
+		for (int j = 1; j < value.length(); j++) {
+			final char c = value.charAt(j);
+			if (c == '\\') j++;
+			else if (c == '"') return j + 1;
+		}
+		return -1;
 	}
 
 	/**
@@ -478,8 +520,7 @@ final class SiteList {
 	}
 
 	private static boolean isEmpty(final String value) {
-		// Note: a trailing comment is no value.
-		return value == null || value.trim().isEmpty() || value.startsWith("#");
+		return value == null || value.trim().isEmpty();
 	}
 
 	private static int indent(final String line) {

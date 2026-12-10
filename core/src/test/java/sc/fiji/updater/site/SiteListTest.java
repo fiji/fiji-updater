@@ -43,6 +43,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.Test;
 import org.scijava.log.LogLevel;
@@ -59,6 +61,11 @@ import sc.fiji.updater.UpdateSite;
  * The fixture is a copy of the real {@code sites.yml}, refreshed now and
  * then. What the reader accepts is only correct relative to what that file
  * actually contains, so the fixture is the test that matters most here.
+ * </p>
+ * <p>
+ * Both it and {@code shape-cases.txt} are copies; the originals live in the
+ * imagej/list-of-update-sites repository, whose validator runs the same
+ * cases.
  * </p>
  */
 public class SiteListTest {
@@ -241,6 +248,68 @@ public class SiteListTest {
 		assertRefused("  sites:\n" + A);
 	}
 
+	/**
+	 * Runs the shape cases shared with the list's own validator. Each records
+	 * what the updater does with a small sites.yml and whether the validator
+	 * passes it; the validator runs the same file in its own repository.
+	 */
+	@Test
+	public void testSharedShapeCases() throws IOException {
+		final Pattern header = Pattern.compile("### updater=(silent|info|warn|error)" +
+			"(?: sites=(\\d+))? validator=(pass|fail): (.+)");
+		final List<String> failures = new ArrayList<>();
+		int count = 0;
+		for (final String chunk : resource("shape-cases.txt").split("\n(?=### )")) {
+			if (!chunk.startsWith("### ")) continue; // the preamble
+			count++;
+			final int eol = chunk.indexOf('\n');
+			final Matcher m = header.matcher(chunk.substring(0, eol));
+			assertTrue("Malformed case header: " + chunk.substring(0, eol), m.matches());
+			final String expected = m.group(1);
+			final String title = m.group(4);
+			if (m.group(3).equals("pass") && !expected.equals("silent")) {
+				failures.add(title + ": the validator may pass only what the " +
+					"updater reads silently");
+			}
+			final Log log = new Log();
+			String actual;
+			List<UpdateSite> sites = null;
+			try {
+				sites = SiteList.parse(chunk.substring(eol + 1), log);
+				actual = log.messages.stream().anyMatch(s -> s.startsWith("WARNING ")) ? "warn"
+					: log.messages.isEmpty() ? "silent" : "info";
+			}
+			catch (final IOException e) {
+				actual = "error";
+			}
+			if (!actual.equals(expected)) {
+				failures.add(title + ": expected " + expected + ", was " + actual +
+					" " + log.messages);
+			}
+			else if (m.group(2) != null &&
+				sites.size() != Integer.parseInt(m.group(2)))
+			{
+				failures.add(title + ": expected " + m.group(2) + " sites, read " +
+					sites.size());
+			}
+		}
+		assertTrue(count > 10);
+		assertEquals(new ArrayList<>(), failures);
+	}
+
+	@Test
+	public void testStripComment() {
+		assertEquals("\"A\"", SiteList.stripComment("\"A\" # the name"));
+		assertEquals("\"A # B\"", SiteList.stripComment("\"A # B\""));
+		assertEquals("\"A \\\" # B\"", SiteList.stripComment("\"A \\\" # B\" # c"));
+		assertEquals("\"A\" junk # c", SiteList.stripComment("\"A\" junk # c"));
+		assertEquals("true", SiteList.stripComment("true # still maintained"));
+		assertEquals(">-", SiteList.stripComment(">- # what it is"));
+		assertEquals("", SiteList.stripComment("# only a comment"));
+		assertEquals("https://a.example/#anchor",
+			SiteList.stripComment("https://a.example/#anchor"));
+	}
+
 	@Test
 	public void testPlainText() {
 		assertEquals("see docs and code",
@@ -282,9 +351,11 @@ public class SiteListTest {
 	}
 
 	private static String fixture() throws IOException {
-		try (final InputStream in =
-			SiteListTest.class.getResourceAsStream("sites.yml"))
-		{
+		return resource("sites.yml");
+	}
+
+	private static String resource(final String name) throws IOException {
+		try (final InputStream in = SiteListTest.class.getResourceAsStream(name)) {
 			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
 		}
 	}
