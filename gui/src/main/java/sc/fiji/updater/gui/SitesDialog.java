@@ -541,34 +541,39 @@ public class SitesDialog extends JDialog implements ActionListener {
 		}
 	}
 
+	// Note: these live out here, rather than as fields of DataModel, because
+	// DefaultTableModel's constructor already asks for the column count, before
+	// any field of a subclass is initialized.
+	private static final String[] HEADERS = { "Active", "Name", "URL", "Host",
+		"Directory on Host", "Description" };
+	private static final String[] CANONICAL_ROWS = { "Active",
+		"Fuzzy logic and artificial neural",
+		"https://longish.domain.name/longish/prefix/", "webdav:longish_username",
+		"/path", "Longish description with maintainer name" };
+
 	protected class DataModel extends DefaultTableModel {
 
 		protected int tableWidth;
-		protected String[] headers = { "Active", "Name", "URL", "Host", "Directory on Host", "Description" };
-		private String[] canonicalRows = { "Active", "Fuzzy logic and artificial neural",
-			"https://longish.domain.name/longish/prefix/",
-			"webdav:longish_username", "/path",
-			"Longish description with maintainer name" };
 
 		public void setColumnWidths() {
 			table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF); // otherwise horizontal scrollbar is not displayed
 			final TableColumnModel columnModel = table.getColumnModel();
 			final FontMetrics fm = table.getFontMetrics(table.getFont());
-			for (int i = 0; i < tableModel.headers.length && i < getColumnCount(); i++) {
+			for (int i = 0; i < HEADERS.length && i < getColumnCount(); i++) {
 				final TableColumn column = columnModel.getColumn(i);
-				column.setPreferredWidth(fm.stringWidth(canonicalRows[i]));
+				column.setPreferredWidth(fm.stringWidth(CANONICAL_ROWS[i]));
 				tableWidth += column.getPreferredWidth();
 			}
 		}
 
 		@Override
 		public int getColumnCount() {
-			return headers.length;
+			return HEADERS.length;
 		}
 
 		@Override
 		public String getColumnName(final int column) {
-			return headers[column];
+			return HEADERS[column];
 		}
 
 		@Override
