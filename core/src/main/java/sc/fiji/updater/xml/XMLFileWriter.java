@@ -175,7 +175,7 @@ public class XMLFileWriter {
 				if (site.getUploadDirectory() != null) setAttribute(attr,
 					"upload-directory", site.getUploadDirectory());
 				if (site.getDescription() != null) setAttribute(attr, "description", site.getDescription());
-				if (site.getMaintainer() != null) setAttribute(attr, "description", site.getMaintainer());
+				if (site.getMaintainer() != null) setAttribute(attr, "maintainer", site.getMaintainer());
 				setAttribute(attr, "timestamp", "" + site.getTimestamp());
 				writeSimpleTag((site.isActive() ? "" : "disabled-") + "update-site", null, attr);
 			}

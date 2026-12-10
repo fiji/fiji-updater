@@ -44,6 +44,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
@@ -88,6 +89,27 @@ public class AvailableSitesTest {
 
 		cleanup(files);
 
+	}
+
+	/**
+	 * A site's description and maintainer are both kept in the local index,
+	 * rather than the maintainer overwriting the description.
+	 */
+	@Test
+	public void testDescriptionAndMaintainerSurviveRestart() throws Exception {
+		FilesCollection files = initialize();
+
+		final UpdateSite site = createOfficialSite("a", "http://a.de/");
+		site.setDescription("Does things.");
+		site.setMaintainer("Somebody");
+		AvailableSites.initializeAndAddSites(files, Arrays.asList(site));
+		files.write();
+
+		files = readFromDb(files);
+		assertEquals("Does things.", files.getUpdateSite("a", true).getDescription());
+		assertEquals("Somebody", files.getUpdateSite("a", true).getMaintainer());
+
+		cleanup(files);
 	}
 
 	@Test
