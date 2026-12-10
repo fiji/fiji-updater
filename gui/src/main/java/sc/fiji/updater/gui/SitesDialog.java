@@ -44,7 +44,10 @@ import java.lang.reflect.InvocationTargetException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -53,6 +56,7 @@ import java.util.regex.Pattern;
 import javax.swing.AbstractAction;
 import javax.swing.DefaultCellEditor;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -105,6 +109,15 @@ public class SitesDialog extends JDialog implements ActionListener {
 	private JTextField searchTerm;
 	private boolean searchDescription, searchURL;
 	private TableRowSorter<DataModel> sorter;
+	private JCheckBox showObsolete;
+
+	/**
+	 * The obsolete sites kept out of the table, as of when the toggle was last
+	 * set. Note this is a snapshot rather than a live test: deactivating an
+	 * obsolete site must not make its row vanish from under the user's cursor.
+	 */
+	private final Set<UpdateSite> hiddenObsolete =
+		Collections.newSetFromMap(new IdentityHashMap<>());
 
 	public SitesDialog(final UpdaterFrame owner, final FilesCollection files)
 	{
@@ -292,6 +305,14 @@ public class SitesDialog extends JDialog implements ActionListener {
 		});
 
 		// Add all components to dialog
+		showObsolete = new JCheckBox("Show obsolete update sites", false);
+		showObsolete.setToolTipText("<html>Also list the sites the list of update sites " +
+			"marks as obsolete.<br>Obsolete sites you have enabled are listed regardless.</html>");
+		showObsolete.addItemListener(e -> {
+			updateHiddenObsolete();
+			filterTable();
+		});
+
 		final JPanel labeledSearchField = SwingTools.labelComponentRigid(" Search:", searchTerm);
 		scrollpane = new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 				JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -306,7 +327,9 @@ public class SitesDialog extends JDialog implements ActionListener {
 		c.gridx++;
 		c.weightx = 0;
 		contentPane.add(searchOptionsButton(), c);
-		c.gridwidth = 2;
+		c.gridx++;
+		contentPane.add(showObsolete, c);
+		c.gridwidth = 3;
 		c.gridx = 0;
 		c.gridy++;
 		c.weighty = 1;
@@ -335,6 +358,11 @@ public class SitesDialog extends JDialog implements ActionListener {
 		remove.setEnabled(false);
 		checkForUpdates = SwingTools.button("Validate URLs", "Check whether update sites are using outdated URLs", this, buttons);
 		close = SwingTools.button("Apply and Close", "Confirm activations and dismiss [ESC]", this, buttons);
+
+		// Note: only once the buttons exist, since filtering touches the
+		// selection, and the selection listener touches the buttons.
+		updateHiddenObsolete();
+		applyFilter();
 
 		getRootPane().setDefaultButton(close);
 		escapeCancels(this);
@@ -396,20 +424,44 @@ public class SitesDialog extends JDialog implements ActionListener {
 	}
 
 	private void filterTable() {
+		SwingTools.invokeOnEDT(this::applyFilter);
+	}
+
+	private void applyFilter() {
 		final List<Integer> cols = new ArrayList<>();
 		cols.add(1); // Name column
 		if (isSearchURL()) cols.add(2); // URL column
 		if (isSearchDescription()) cols.add(5); // Description column
 		final String query = Pattern.quote(searchTerm.getText());
-		SwingTools.invokeOnEDT(() -> {
-			try {
-				sorter.setRowFilter(RowFilter.regexFilter("(?i)" + query,
-						cols.stream().mapToInt(i -> i).toArray()));
-			} catch (final java.util.regex.PatternSyntaxException e) {
-				// do nothing if expression doesn't parse
-				return;
+		final RowFilter<DataModel, Integer> search;
+		try {
+			search = RowFilter.regexFilter("(?i)" + query,
+				cols.stream().mapToInt(i -> i).toArray());
+		} catch (final java.util.regex.PatternSyntaxException e) {
+			// do nothing if expression doesn't parse
+			return;
+		}
+		final RowFilter<DataModel, Integer> obsolete = new RowFilter<DataModel, Integer>() {
+			@Override
+			public boolean include(final Entry<? extends DataModel, ? extends Integer> entry) {
+				return !hiddenObsolete.contains(sites.get(entry.getIdentifier()));
 			}
-		});
+		};
+		sorter.setRowFilter(RowFilter.andFilter(Arrays.asList(search, obsolete)));
+	}
+
+	/**
+	 * Decides which obsolete sites to keep out of the table: none if the user
+	 * asked to see them, otherwise those not enabled. An enabled site is always
+	 * listed, obsolete or not, since it is still part of the installation and
+	 * the table is where the user would go to disable it.
+	 */
+	private void updateHiddenObsolete() {
+		hiddenObsolete.clear();
+		if (showObsolete.isSelected()) return;
+		for (final UpdateSite site : sites) {
+			if (site.isObsolete() && !site.isActive()) hiddenObsolete.add(site);
+		}
 	}
 
 	private static String inlineSynopsis(final UpdateSite site) {
@@ -467,7 +519,8 @@ public class SitesDialog extends JDialog implements ActionListener {
 		sites.add(site);
 		tableModel.rowsChanged();
 		tableModel.rowChanged(row);
-		table.setRowSelectionInterval(row, row);
+		final int viewRow = table.convertRowIndexToView(row);
+		if (viewRow >= 0) table.setRowSelectionInterval(viewRow, viewRow);
 		SwingTools.scrollToBottom(scrollpane);
 	}
 
@@ -488,7 +541,9 @@ public class SitesDialog extends JDialog implements ActionListener {
 				+ "URL: " + getUpdateSite(row).getURL()))
 			return;
 		files.removeUpdateSite(site.getName());
-		sites.remove(row);
+		// Note: row is a view index, which is not the model's once rows are
+		// filtered out.
+		sites.remove(table.convertRowIndexToModel(row));
 		tableModel.rowChanged(row);
 
 		// Properly stop cell editing
