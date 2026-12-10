@@ -223,6 +223,14 @@ sites:
     maintainers:
       - "[AMPT Developers](mailto:ampt-dev@allenai.org)"
 
+  - name: "AnDi-J"
+    id: "AnDi.J"
+    url: "https://sites.imagej.net/AnDi-J/"
+    description: >-
+      [ANDi-J](https://github.com/gorkamunoz/andi-j/wiki) is a plugin for diffusion trajectory analysis and segmentation.
+    maintainers:
+      - "[Gorka Muñoz-Gil](mailto:munoz.gil.gorka@gmail.com)"
+
   - name: "Angiogenesis"
     id: "Angiogenesis"
     url: "https://sites.imagej.net/Angiogenesis/"
@@ -359,6 +367,16 @@ sites:
       enables inspection and batch processing of images generated with the BD-CellView imaging flow cytometer.
     maintainers:
       - "[Christian Tischer](mailto:christian.tischer@embl.de)"
+
+  - name: "BiaPy"
+    id: "BiaPyX"
+    url: "https://sites.imagej.net/BiaPyX/"
+    description: >-
+      [BiaPy](https://imagej.net/plugins/biapy) brings deep-learning
+      bioimage analysis (segmentation, detection, denoising, super-resolution,
+      classification...) to Fiji, including BioImage Model Zoo models.
+    maintainers:
+      - "[BiaPy team](https://github.com/BiaPyX)"
 
   - name: "BIG-EPFL"
     id: "BIG-EPFL"
@@ -556,6 +574,27 @@ sites:
     maintainers:
       - "[Erick Martins Ratamero](mailto:e.martins-ratamero.1@warwick.ac.uk)"
 
+  - name: "Canon CR3 Sensor Importer"
+    id: "Canon-CR3-Sensor-Importer"
+    url: "https://carstenartur.github.io/Photographer/fiji/cr3/"
+    description: >-
+      [Canon CR3 Sensor Importer](https://imagej.net/plugins/canon-cr3-sensor-importer)
+      imports native Bayer sensor values from supported Canon RAW and C-RAW files into Fiji.
+      Requires Java 21 or later.
+    maintainers:
+      - "[Carsten Hammer](https://github.com/carstenartur)"
+
+  - name: "CAREamics"
+    id: "CAREamics"
+    url: "https://sites.imagej.net/CAREamics/"
+    description: >-
+      Noise2Void self-supervised denoising training and prediction via
+      [CAREamics](https://careamics.github.io). Training is better
+      suited for GPU-enabled computers.
+    maintainers:
+      - "[Mehdi Seifi](mailto:mehdi.seifi@fht.org)"
+      - "[Joran Deschamps](mailto:joran.deschamps@gfht.org)"
+
   - name: "CATS"
     id: "CATS"
     url: "https://sites.imagej.net/CATS/"
@@ -745,6 +784,16 @@ sites:
     maintainers:
       - "[Gabriel Landini](https://imagej.net/people/landinig)"
 
+  - name: "Confocal-Workflows"
+    id: "Confocal-Workflows"
+    url: "https://sites.imagej.net/Confocal-Workflows/"
+    description: >-
+      Guided workflows for confocal image analysis: deconvolution, cell
+      intensity, mitochondria, protein import, aggregates and organelle
+      contacts. [Source and documentation](https://github.com/vishal9045/fiji-confocal-workflows).
+    maintainers:
+      - "[Vishal Sah](https://github.com/vishal9045)"
+
   - name: "Cookbook"
     id: "Cookbook"
     url: "https://sites.imagej.net/Cookbook/"
@@ -762,6 +811,18 @@ sites:
     maintainers:
       - "[Zexin Yuan](https://github.com/yzx9)"
       - "[Zhaoqi Lu](https://github.com/00JackLu)"
+
+  - name: "CPMM"
+    id: "CPMM"
+    url: "https://sites.imagej.net/CPMM/"
+    description: >-
+      Plugins and image analysis tools developed by CPMM for microscopy and
+      mechanobiology workflows. Currently provides
+      [MechanoQuant](https://imagej.net/plugins/mechano-quant), a Fiji plugin
+      for semi-automated cell segmentation in RICM images and ROI-based
+      measurements in RICM or paired fluorescence images.
+    maintainers:
+      - "[Will Dean](https://github.com/will-f-dean-36)"
 
   - name: "CSBDeep"
     id: "CSBDeep"
@@ -1058,6 +1119,16 @@ sites:
     maintainers:
       - "Petr Sokolov"
 
+  - name: "FigSpace"
+    id: "FigSpace"
+    url: "https://sites.imagej.net/Fig-Space/"
+    description: >-
+      [FigSpace](https://imagej.net/plugins/figspace) is an easy to use plugin 
+      for combining images and plots from various sources into carefully 
+      crafted scientific figures and exporting them as editable SVGs.
+    maintainers:
+      - "[Jerome Mutterer](https://github.com/mutterer)"
+      
   - name: "Figure Panel Builder"
     id: "FigurePanelBuilder"
     url: "https://sites.imagej.net/FigurePanelBuilder/"
@@ -1072,6 +1143,17 @@ sites:
       SVG, full-resolution panels, and auditable metadata and methods records.
     maintainers:
       - "[Jamie Malcolm](https://github.com/Jay2owe)"
+
+  - name: "Fiji AI Connect (Preview)"
+    id: "fiji-ai-connect"
+    url: "https://sites.imagej.net/Fiji-chat/"
+    description: >-
+      Connect Fiji with your choice of AI assistant through in-app chat or
+      external MCP client. See [GitHub](https://github.com/fiji/fiji-llm) for
+      current documentation. Requires [**Latest** distribution of
+      Fiji](https://fiji.sc/).
+    maintainers:
+      - "[Mark Hiner-Weir](https://imagej.net/people/hinerm)"
 
   - name: "Fiji-Cellpose"
     id: "Fiji-Cellpose"
@@ -1169,7 +1251,7 @@ sites:
       designed to detect, analyze and visualize foci in 2D and 3D fluorescence microscopy images of cells and tissue.
       The script utilizes deep-learning tools [StarDist](https://imagej.net/plugins/stardist) and
       [Cellpose](https://github.com/MouseLand/cellpose) for accurate 2D/3D segmentation of cells or nuclei.
-      Advanced libraries like [CLIJ2](https://clij.github.io/) and [MorpholobJ](https://imagej.net/plugins/morpholibj)
+      Advanced libraries like [CLIJ2](https://clij.github.io/) and [MorpholibJ](https://imagej.net/plugins/morpholibj)
       are employed for efficient and reliable foci detection across different imaging modalities (confocal, widefield)
       and resolutions, with minimal user input.
     maintainers:
@@ -1248,8 +1330,8 @@ sites:
     id: "FRETENATOR"
     url: "https://sites.imagej.net/FRETENATOR/"
     description: >-
-      Fiji plugins for segmentation, quantification and ratiometric analysis of FRET 
-      biosensors. Includes a live updating GUI interface, a headless mode, a batch mode, 
+      Fiji plugins for segmentation, quantification and ratiometric analysis of FRET
+      biosensors. Includes a live updating GUI interface, a headless mode, a batch mode,
       object labelling, object classifier training and application and Trackmate 7 integration.
     maintainers:
       - "[Jim Rowe](https://github.com/JimageJ)"
@@ -1324,8 +1406,8 @@ sites:
     url: "https://sites.imagej.net/GreenLeafVI/"
     description: >-
       Tools for estimating leaf chlorophyll content based on RGB values. Images can be colour calibrated using a white
-      reference surface. The plugin contains an automated background segmentation tool and can calculate different 
-      vegetation or visbile indices that correlate to chlorophyll content. For a complete description 
+      reference surface. The plugin contains an automated background segmentation tool and can calculate different
+      vegetation or visbile indices that correlate to chlorophyll content. For a complete description
       (https://github.com/jelmervanlieshout/GreenLeafVI).
     maintainers:
       - "[Jelmer van Lieshout](mailto:j.van.lieshout@biology.leidenuniv.nl)"
@@ -1470,8 +1552,8 @@ sites:
     id: "IJPB-plugins"
     url: "https://sites.imagej.net/IJPB-plugins/"
     description: >-
-      Collection of plugins created at the INRA-IJPB Modeling and Digital
-      Imaging lab to perform 2D/3D image segmentation, fast morphological
+      MorphoLibJ and other collection of plugins created at the INRA-IJPB Modeling
+      and Digital Imaging lab to perform 2D/3D image segmentation, fast morphological
       operations and geometric analysis
     maintainers:
       - "[Modeling and Digital Imaging lab, INRA-Versailles](https://www-ijpb.versailles.inra.fr/en/bc/equipes/modelisation-imagerie/)"
@@ -1507,6 +1589,18 @@ sites:
     maintainers:
       - "[Yu Liu](https://imagej.net/people/ohliumliu)"
 
+  - name: "ImageJ-AI"
+    id: "ImageJ-AI"
+    url: "https://sites.imagej.net/ImageJ-AI/"
+    description: >-
+      [ImageJ-AI](https://github.com/Jay2owe/ImageJAI) lets Fiji users describe
+      image analysis in plain language, choose cloud or local AI models, and
+      supervise the results. Its embedded assistant and standalone console
+      provide direct Fiji tools, live image state, dialog interaction and
+      reusable session macros.
+    maintainers:
+      - "[Jamie Malcolm](https://github.com/Jay2owe)"
+
   - name: "ImageJ-ITK"
     id: "ImageJ-ITK"
     url: "https://sites.imagej.net/ImageJ-ITK/"
@@ -1528,7 +1622,7 @@ sites:
       [ImageJ](https://github.com/imagej/imagej-matlab) components. See the
       [scripting tutorial](https://imagej.net/scripting/matlab) for more information.
     maintainers:
-      - "[Mark Hiner](https://imagej.net/people/hinerm)"
+      - "[Mark Hiner-Weir](https://imagej.net/people/hinerm)"
 
   - name: "ImageScience"
     id: "ImageScience"
@@ -1995,13 +2089,13 @@ sites:
     id: "MIC-Learning"
     url: "https://sites.imagej.net/MIC-Learning/"
     description: >-
-      [MIC-Learning] (https://github.com/MultimodalImagingCenter/MIC-Learning) is a plugin designed to run deep learning models 
-      on microscopy images. Built on top of DJL and Appose libraries, it supports a wide range of model formats. 
-      The plugin provides dedicated modules for popular architectures such as YOLO, DETR, and SAM2, 
+      [MIC-Learning] (https://github.com/MultimodalImagingCenter/MIC-Learning) is a plugin designed to run deep learning models
+      on microscopy images. Built on top of DJL and Appose libraries, it supports a wide range of model formats.
+      The plugin provides dedicated modules for popular architectures such as YOLO, DETR, and SAM2,
       and is also compatible with U-Net-based models (including some from BioImageZoo), as well as custom CNN and MLP models.
-      The repository includes example models and datasets for easy testing and validation. 
-      MIC-Learning allows users to apply these models to both image stacks and individual frames, 
-      offering a flexible and powerful tool for integrating AI into microscopy analysis workflows. 
+      The repository includes example models and datasets for easy testing and validation.
+      MIC-Learning allows users to apply these models to both image stacks and individual frames,
+      offering a flexible and powerful tool for integrating AI into microscopy analysis workflows.
       The GUI MIC-Learner provides sample images, models, and usage examples to help users get started quickly.
     maintainers:
       - "[Cedric Messaoudi](https://institut-curie.org/platform/curiecoretech-multimodal-imaging-center-uar2016-us43)"
@@ -2403,7 +2497,7 @@ sites:
       The [OMERO](https://openmicroscopy.org/info/omero) update site for
       [bidirectional integration between ImageJ and OMERO 5.5.x and 5.6.x](https://github.com/imagej/imagej-omero).
     maintainers:
-      - "[Mark Hiner](https://imagej.net/people/hinerm)"
+      - "[Mark Hiner-Weir](https://imagej.net/people/hinerm)"
       - "[Curtis Rueden](https://imagej.net/people/ctrueden)"
 
   - name: "OpenMIMS"
@@ -2446,6 +2540,19 @@ sites:
       in the department of Oncology at the University of Oxford.
     maintainers:
       - "[Rhodri Wilson](mailto:rhodri.wilson@oncology.ox.ac.uk)"
+
+  - name: "Panamage"
+    id: "Panamage"
+    url: "https://sites.imagej.net/Panamage/"
+    description: >-
+      Opens and saves [JPEG XL](https://jpeg.org/jpegxl/) files (`.jxl`) with
+      File > Open, drag & drop and `File > Save As > JPEG XL...`, lossless
+      (bit-exact) or lossy. Keeps channels, slices and time points, calibration,
+      LUTs, display ranges, slice labels and the info text. Needs Fiji with
+      Java 21 (Fiji "latest"). See the
+      [documentation](https://github.com/stefan-zobel/panamage#imagej-and-fiji).
+    maintainers:
+      - "[Stefan Zobel](https://github.com/stefan-zobel)"
 
   - name: "ParticleSizer"
     id: "Ndef-psizer"
@@ -2786,7 +2893,7 @@ sites:
     maintainers:
       - "[Gabriel Selzer](https://imagej.net/people/gselzer)"
       - "[Curtis Rueden](https://imagej.net/people/ctrueden)"
-      - "[Mark Hiner](https://imagej.net/people/hinerm)"
+      - "[Mark Hiner-Weir](https://imagej.net/people/hinerm)"
 
   - name: "sciview"
     id: "sciview"
@@ -2903,7 +3010,16 @@ sites:
       3D segmentation and morphometry of mitotic spindles
     maintainers:
       - "Christian Tischer"
-      
+
+  - name: "Split Image to Tiles (destitcher)"
+    id: "SplitImagetoTiles"
+    url: "https://sites.imagej.net/SplitImageToTiles/"
+    description: >-
+      Divide an image or stack into a grid of tiles by dimension or quantity
+      with optional overlap.
+    maintainers:
+      - "[Michael La Roche](https://github.com/m-laroche/)"
+
   - name: "SPOOL"
     id: "SPOOL"
     url: "https://sites.imagej.net/SPOOL/"
@@ -2912,7 +3028,7 @@ sites:
       pooling of PSF-distributed photon information.
     maintainers:
       - "[Wonsang Hwang](https://github.com/Wonsang7)"
-      
+
   - name: "StarDist"
     id: "StarDist"
     url: "https://sites.imagej.net/StarDist/"
@@ -3318,7 +3434,7 @@ sites:
     url: "https://sites.imagej.net/UNIGE-Biochem/"
     description: >-
       [UNIGE-Biochem](https://imagej.net/update-sites/unige-biochem) contains
-      a set of plugins developed and maintained at the University of Geneva - 
+      a set of plugins developed and maintained at the University of Geneva -
       ABBA, Warpy, BDV-Playground...
     maintainers:
       - "[Nicolas Chiaruttini](mailto:nicolas.chiaruttini@unige.ch)"
@@ -3400,6 +3516,16 @@ sites:
       void spot assay (VSA) images.
     maintainers:
       - "[Royal Oakes](mailto:soakes@wisc.edu)"
+
+  - name: "VolkCell"
+    id: "VolkCell"
+    url: "https://www.volkcell.com/fiji/"
+    description: >-
+      [VolkCell](https://imagej.net/plugins/volkcell) counts the cells in the image open in Fiji
+      with the VolkCell image analysis service and adds the outlines to the ROI Manager.
+      Needs a VolkCell API key; a free monthly image allowance is included.
+    maintainers:
+      - "[VolkCell](https://www.volkcell.com/fiji-plugin)"
 
   - name: "Volumetric Tissue Exploration and Analysis"
     id: "ICBM-IUPUI"
