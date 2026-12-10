@@ -125,27 +125,29 @@ is exactly when it will be too late to notice.
 
 ## Depends on `list-of-update-sites`
 
-Both of these are the same blocker: the updater still scrapes the wikitable,
-which flattens to name/url/description/maintainer and has nowhere to put
-anything else.
+- **Consume `sites.yml` directly — landed.** `SiteList` parses the narrow
+  subset the file uses by hand, with no YAML dependency, and fails the whole
+  read on anything outside it; a failed read is the existing "list
+  unreachable" path, which keeps every local site. The one deliberate
+  exception is an unknown key, which is passed over along with anything nested
+  under it: failing on those would mean no field could ever be added to the
+  list without every deployed updater refusing it. The real `sites.yml` is the
+  test fixture, and wants refreshing now and then, since the subset is only
+  correct relative to what the file contains. Note that the list's CI checks
+  only that the YAML is well formed, not that it keeps this shape, so a PR
+  there can still break the updater; a shape check in `build.sh` would close
+  that.
 
-- **Consume `sites.yml` directly.** It is live and serving at
-  `https://imagej.net/list-of-update-sites/sites.yml`. No YAML dependency and no
-  JSON artifact published alongside: the file's shape is validated by CI on
-  every change, so the updater can parse a deliberately narrow subset by hand,
-  which is the shed-dependencies direction. The served content type (`text/yaml`)
-  stops mattering once nothing is asking a library to parse it.
+  Descriptions and maintainers are Markdown in the file and are reduced to
+  plain text, as the old generated page did. The `id` key is read but not yet
+  used.
 
-  Two things the hand-rolled parser has to get right. It must **fail loudly on
-  anything outside the subset** rather than skipping the line: a silently
-  dropped entry is a site that has vanished as far as clients are concerned,
-  which is the failure mode `testChannelOnlySiteIsUnreadableFromBase` documents.
-  And it wants the **real `sites.yml` as a test fixture**, refreshed
-  occasionally, because the subset it accepts is only correct relative to what
-  the file actually contains.
-
-  `AvailableSites.parseWikiPage` and the inlined `getPageSource` go away
-  together when it lands.
+- **Obsolete sites — landed.** An entry may say `obsolete: true`. It is
+  carried as `UpdateSite.isObsolete`, refreshed from the list like the
+  description, and persisted in the local index. Manage Update Sites hides
+  obsolete sites the installation has not enabled, behind a "Show obsolete
+  update sites" toggle, and `list-update-sites` marks them. The flags
+  themselves live in the list-of-update-sites repository.
 
 - **Mirror selection.** *Landed:* a mirror is modelled as the stretch of URL
   space it serves — a pair of prefixes, `UpdateSiteNetwork.MIRRORS` — so it is
@@ -293,15 +295,15 @@ change, and it is the direct cause of the `Fiji` collision below.
 
 - **Retire the `Fiji` name, then follow it here.** `MAIN_SITE_NAME` is
   `Fiji-Latest` because plain `Fiji` is taken. The server-side half of the plan:
-  land and release "Consume `sites.yml` directly"; stop syncing `sites.yml` into
+  release "Consume `sites.yml` directly" (landed here); stop syncing `sites.yml` into
   `index.html` and `sites.xml`; then drop the legacy `ImageJ`
   (`update.imagej.net`), `Fiji` (`update.fiji.sc`) and `Java-8` entries from the
   published list, putting `sites.imagej.net/Fiji` first under the name `Fiji`.
 
   Two corrections to that sequence, both about clients rather than the server.
 
-  **Old updaters read `api.php`, not the page.** `AvailableSites.getPageSource`
-  fetches
+  **Old updaters read `api.php`, not the page.** Updaters before the switch to
+  `sites.yml` fetch
   `imagej.net/api.php?action=query&export=true&titles=List of update sites` and
   parses the wikitext `{| class="wikitable"` out of the XML export. Whether
   `imagej.net/List_of_update_sites` redirects or serves a static `index.html` is
