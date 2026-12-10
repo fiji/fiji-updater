@@ -75,7 +75,6 @@ public class FileTable extends JTable {
 
 	protected UpdaterFrame updaterFrame;
 	protected FilesCollection files;
-	protected List<FileObject> row2file;
 	private FileTableModel fileTableModel;
 	protected Font plain, bold;
 
@@ -87,10 +86,6 @@ public class FileTable extends JTable {
 	public FileTable(final UpdaterFrame updaterFrame) {
 		this.updaterFrame = updaterFrame;
 		files = updaterFrame.files;
-		row2file = new ArrayList<>();
-		for (final FileObject file : files) {
-			row2file.add(file);
-		}
 
 		// Set appearance of table
 		setShowGrid(false);
@@ -368,10 +363,6 @@ public class FileTable extends JTable {
 			if (site == null) return "";
 			final String channel = site.getChannel();
 			return channel == null ? ChannelState.BASE_CHANNEL_NAME : channel;
-		}
-
-		public FileObject getEntry(final int rowIndex) {
-			return rowToFile.get(rowIndex);
 		}
 
 		@Override
