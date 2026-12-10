@@ -112,6 +112,34 @@ public class AvailableSitesTest {
 		cleanup(files);
 	}
 
+	/**
+	 * The published list's word on whether a site is obsolete reaches the
+	 * installation's own copy of the site, survives a restart, and is taken
+	 * back when the list changes its mind.
+	 */
+	@Test
+	public void testObsoleteFollowsThePublishedList() throws Exception {
+		FilesCollection files = initialize();
+
+		final UpdateSite old = createOfficialSite("old", "http://old.de/");
+		old.setObsolete(true);
+		final UpdateSite current = createOfficialSite("current", "http://current.de/");
+		AvailableSites.initializeAndAddSites(files, Arrays.asList(old, current));
+		files.write();
+
+		files = readFromDb(files);
+		assertTrue(files.getUpdateSite("old", true).isObsolete());
+		assertFalse(files.getUpdateSite("current", true).isObsolete());
+
+		applyOfficialUpdateSitesList(files, "old", "http://old.de/",
+			"current", "http://current.de/");
+		files.write();
+		files = readFromDb(files);
+		assertFalse(files.getUpdateSite("old", true).isObsolete());
+
+		cleanup(files);
+	}
+
 	@Test
 	public void testAvailableUpdateSitesChange() throws Exception {
 

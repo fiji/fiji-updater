@@ -259,11 +259,16 @@ public final class UpdateSiteNetwork {
 	 */
 	public static final String LEGACY_DEFAULT_SITE_NAME = "Fiji";
 
-	/** Wiki host from which the list of available update sites is read. */
-	public static final String SITE_LIST_HOST = "imagej.net";
-
-	/** Title of the wiki page listing the available update sites. */
-	public static final String SITE_LIST_PAGE_TITLE = "List of update sites";
+	/**
+	 * Where the list of available update sites is read from.
+	 * <p>
+	 * This is the source the list is maintained in, served as is from the
+	 * imagej/list-of-update-sites repository. Updaters before this one read a
+	 * wiki page generated from it instead, which is still served for them.
+	 * </p>
+	 */
+	public static final String SITE_LIST_URL =
+		"https://imagej.net/list-of-update-sites/sites.yml";
 
 	/**
 	 * Update site URLs that have moved, paired with their replacements.

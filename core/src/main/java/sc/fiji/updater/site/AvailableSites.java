@@ -29,17 +29,17 @@
 
 package sc.fiji.updater.site;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
-import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +50,6 @@ import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.TransformerConfigurationException;
 
 import org.scijava.log.Logger;
-import org.scijava.util.XML;
 import org.xml.sax.SAXException;
 
 import sc.fiji.updater.FilesCollection;
@@ -71,115 +70,31 @@ public final class AvailableSites {
 		// NB: prevent instantiation of utility class
 	}
 
-	private static final String SITE_LIST_PAGE_TITLE =
-		UpdateSiteNetwork.SITE_LIST_PAGE_TITLE;
-
 	public static Map<String, UpdateSite> getAvailableSites() throws IOException {
 		return getAvailableSites(null);
 	}
 
 	public static Map<String, UpdateSite> getAvailableSites(final Logger log) throws IOException {
-		final String text = downloadWikiPage(log);
-		final Map<String, UpdateSite> result = parseWikiPage(text);
-		runSanityChecks(result);
+		final String url = UpdateSiteNetwork.SITE_LIST_URL;
+		if (log != null) log.info("Reading available sites from " + url);
+		else System.out.println("[INFO] Reading available sites from " + url);
+
+		final Map<String, UpdateSite> result = new LinkedHashMap<>();
+		for (final UpdateSite site : SiteList.parse(download(url))) {
+			result.put(site.getURL(), site);
+		}
 		return result;
 	}
 
-	private static String downloadWikiPage(final Logger log) throws IOException {
-		final String wikiURL = "https://" + UpdateSiteNetwork.SITE_LIST_HOST + "/";
-
-		if(log != null) log.info("Reading available sites from " + wikiURL);
-		else System.out.println("[INFO] Reading available sites from " + wikiURL);
-
-		return getPageSource(wikiURL, SITE_LIST_PAGE_TITLE);
-	}
-
-	/**
-	 * Fetches the wiki source of a single page via the MediaWiki API.
-	 * <p>
-	 * This is deliberately minimal: an anonymous GET of one page, which is all
-	 * the updater has ever needed from the wiki. It replaces a general-purpose
-	 * MediaWiki client -- account creation, login, cookie handling and all --
-	 * whose only other consequence was a dependency on imagej-common.
-	 * </p>
-	 * <p>
-	 * The whole arrangement is on its way out: the update site list is generated
-	 * from structured data in the imagej/list-of-update-sites repository, and is
-	 * scraped back out of the wiki page that data renders into. Once that
-	 * repository publishes its list directly, {@link #parseWikiPage} and this
-	 * method go away together.
-	 * </p>
-	 *
-	 * @param wikiURL base URL of the wiki, ending in a slash.
-	 * @param title title of the page to fetch.
-	 * @return the page's wiki source.
-	 * @throws IOException if the page cannot be fetched or parsed.
-	 */
-	private static String getPageSource(final String wikiURL, final String title)
-		throws IOException
-	{
-		final String url = wikiURL + "api.php?action=query&format=xml" +
-			"&export=true&exportnowrap=true&titles=" +
-			URLEncoder.encode(title, "UTF-8");
+	private static String download(final String url) throws IOException {
 		try (final InputStream in =
 			Connections.openConnection(new URL(url)).getInputStream())
 		{
-			final XML xml = new XML(in);
-			final String source = xml.cdata("/mediawiki/page/revision/text");
-			if (source == null) {
-				throw new IOException("No such wiki page: " + title);
-			}
-			return source;
+			final ByteArrayOutputStream out = new ByteArrayOutputStream();
+			final byte[] buffer = new byte[65536];
+			for (int n; (n = in.read(buffer)) >= 0;) out.write(buffer, 0, n);
+			return new String(out.toByteArray(), StandardCharsets.UTF_8);
 		}
-		catch (final ParserConfigurationException | SAXException e) {
-			throw new IOException("Could not parse response from " + wikiURL, e);
-		}
-	}
-
-	private static Map<String, UpdateSite> parseWikiPage(final String text) throws IOException {
-		final int start = text.indexOf("\n{| class=\"wikitable\"\n");
-		int end = text.indexOf("\n|}\n", start);
-		if (end < 0) end = text.length();
-		if (start < 0) {
-			throw new IOException("Could not find table");
-		}
-		final String[] table = text.substring(start + 1, end).split("\n\\|-");
-
-		final Map<String, UpdateSite> result = new LinkedHashMap<>();
-		int nameColumn = -1;
-		int urlColumn = -1;
-		int descriptionColumn = -1;
-		int maintainerColumn = -1;
-		for (final String row : table) {
-			if (row.matches("(?s)(\\{\\||[\\|!](style=\"vertical-align|colspan=\"4\")).*")) continue;
-			final String[] columns = row.split("\n[\\|!]");
-			if (columns.length > 1 && columns[1].endsWith("|'''Name'''")) {
-				nameColumn = urlColumn = descriptionColumn = maintainerColumn = -1;
-				int i = 0;
-				for (final String column : columns) {
-					if (column.endsWith("|'''Name'''")) nameColumn = i;
-					else if (column.endsWith("|'''Site'''")) urlColumn = i;
-					else if (column.endsWith("|'''URL'''")) urlColumn = i;
-					else if (column.endsWith("|'''Description'''")) descriptionColumn = i;
-					else if (column.endsWith("|'''Maintainer'''")) maintainerColumn = i;
-					i++;
-				}
-			} else if (nameColumn >= 0 && urlColumn >= 0 && columns.length > nameColumn && columns.length > urlColumn) {
-				final String name = stripWikiMarkup(columns, nameColumn);
-				final String url = stripWikiMarkup(columns, urlColumn);
-				final String description = stripWikiMarkup(columns, descriptionColumn);
-				final String maintainer = stripWikiMarkup(columns, maintainerColumn);
-				final UpdateSite info = new UpdateSite(name, url, null, null, description, maintainer, 0l);
-				info.setOfficial(true);
-				result.put(info.getURL(), info);
-			}
-		}
-		return result;
-	}
-
-	private static void runSanityChecks(final Map<String, UpdateSite> result) throws IOException {
-		final Iterator<UpdateSite> iter = result.values().iterator();
-		if (!iter.hasNext()) throw new IOException("Invalid page: " + SITE_LIST_PAGE_TITLE);
 	}
 
 	/**
@@ -284,7 +199,7 @@ public final class AvailableSites {
 			return getAvailableSites(log).values();
 		} catch (Exception e) {
 			if (isTooManyRequests(e)) {
-				final String message = "The ImageJ wiki is rate-limiting requests " +
+				final String message = "The update site list is rate-limiting requests " +
 					"(HTTP 429), so the list of available update sites was not " +
 					"refreshed this time. Please try again in a few minutes.";
 				if (log != null) {
@@ -293,7 +208,7 @@ public final class AvailableSites {
 				}
 				else System.err.println("[WARNING] " + message);
 			}
-			else if (log != null) log.error("Error processing available update sites from ImageJ wiki", e);
+			else if (log != null) log.error("Error processing the list of available update sites", e);
 			else e.printStackTrace();
 			return Collections.emptyList();
 		}
@@ -369,6 +284,7 @@ public final class AvailableSites {
 			} else {
 				final UpdateSite available = published.get(matches[i]);
 				local.setOfficial(available.isOfficial());
+				local.setObsolete(available.isObsolete());
 				local.setDescription(available.getDescription());
 				local.setMaintainer(available.getMaintainer());
 				adoptName(local, available.getName());
@@ -552,12 +468,6 @@ public final class AvailableSites {
 			}
 			names.add(site.getName());
 		}
-	}
-
-	private static String stripWikiMarkup(final String[] columns, int index) {
-		if (index < 0 || index >= columns.length) return null;
-		final String string = columns[index];
-		return string.replaceAll("'''", "").replaceAll("\\[\\[([^\\|\\]]*\\|)?([^\\]]*)\\]\\]", "$2").replaceAll("\\[[^\\[][^ ]*([^\\]]*)\\]", "$1");
 	}
 
 	/**

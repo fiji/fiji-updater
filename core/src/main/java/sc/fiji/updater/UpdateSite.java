@@ -49,6 +49,7 @@ public class UpdateSite implements Cloneable, Comparable<UpdateSite> {
 
 	boolean active;
 	private boolean official;
+	private boolean obsolete;
 	private String name;
 	private String url;
 	private String channel;
@@ -97,6 +98,28 @@ public class UpdateSite implements Cloneable, Comparable<UpdateSite> {
 	 */
 	public void setOfficial(final boolean official) {
 		this.official = official;
+	}
+
+	/**
+	 * Gets whether the canonical list of update sites marks this site as
+	 * obsolete: superseded or unmaintained, and so not one a user should go
+	 * looking for.
+	 * <p>
+	 * Note: this is advice for presenting the site, not a judgement on whether
+	 * it still works. An obsolete site an installation already follows stays
+	 * followed, and is still updated from.
+	 * </p>
+	 */
+	public boolean isObsolete() {
+		return obsolete;
+	}
+
+	/**
+	 * Sets the flag indicating whether the canonical list of update sites
+	 * marks this site as obsolete.
+	 */
+	public void setObsolete(final boolean obsolete) {
+		this.obsolete = obsolete;
 	}
 
 	public String getName() {
@@ -276,6 +299,7 @@ public class UpdateSite implements Cloneable, Comparable<UpdateSite> {
 		final UpdateSite clone = new UpdateSite(name, url, host, uploadDirectory, description, maintainer, timestamp);
 		clone.setActive(isActive());
 		clone.setOfficial(isOfficial());
+		clone.setObsolete(isObsolete());
 		clone.setChannel(getChannel());
 		return clone;
 	}

@@ -91,6 +91,7 @@ public class XMLFileWriter {
 		+ "<!ATTLIST update-site url CDATA #REQUIRED>\n"
 		+ "<!ATTLIST update-site keep-url CDATA #IMPLIED>\n"
 		+ "<!ATTLIST update-site official CDATA #IMPLIED>\n"
+		+ "<!ATTLIST update-site obsolete CDATA #IMPLIED>\n"
 		+ "<!ATTLIST update-site ssh-host CDATA #IMPLIED>\n"
 		+ "<!ATTLIST update-site upload-directory CDATA #IMPLIED>\n"
 		+ "<!ATTLIST update-site description CDATA #IMPLIED>\n"
@@ -100,6 +101,7 @@ public class XMLFileWriter {
 		+ "<!ATTLIST disabled-update-site url CDATA #REQUIRED>\n"
 		+ "<!ATTLIST disabled-update-site keep-url CDATA #IMPLIED>\n"
 		+ "<!ATTLIST disabled-update-site official CDATA #IMPLIED>\n"
+		+ "<!ATTLIST disabled-update-site obsolete CDATA #IMPLIED>\n"
 		+ "<!ATTLIST disabled-update-site ssh-host CDATA #IMPLIED>\n"
 		+ "<!ATTLIST disabled-update-site upload-directory CDATA #IMPLIED>\n"
 		+ "<!ATTLIST disabled-update-site description CDATA #IMPLIED>\n"
@@ -171,6 +173,7 @@ public class XMLFileWriter {
 					setAttribute(attr, "keep-url", String.valueOf(site.shouldKeepURL()));
 				}
 				setAttribute(attr, "official", String.valueOf(site.isOfficial()));
+				if (site.isObsolete()) setAttribute(attr, "obsolete", "true");
 				if (site.getHost() != null) setAttribute(attr, "ssh-host", site.getHost());
 				if (site.getUploadDirectory() != null) setAttribute(attr,
 					"upload-directory", site.getUploadDirectory());
